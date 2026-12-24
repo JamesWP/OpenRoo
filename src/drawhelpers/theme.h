@@ -27,6 +27,10 @@ class RenderDevice;
 class TextureManager;
 class ModelManager;
 
+/* Two things only the free assets' themes use: `Ambient RRGGBB` in the
+ * environment sets the ambient light (404040 without it), and a Bridge whose
+ * first record is a model is drawn as one to a cell (entitydraw.cpp). */
+
 /* A theme record's draw state for one sub-object: blend, texture address mode,
  * visibility condition and an animated effect, as the theme file's depth-2 and
  * depth-3 keywords set them. */

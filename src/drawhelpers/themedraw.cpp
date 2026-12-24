@@ -175,12 +175,13 @@ Mat4 model_placement(const ThemeLevelObject *rec, const Instance &in, double now
 }
 
 /* The model frame: a record without move states loops its walk on the
- * clock; any other plays the instance's animation at its time. */
+ * clock; any other plays the instance's animation at its time, or
+ * on the clock if its .ani says so. */
 unsigned model_frame(ThemeLevelObject *rec, const Instance &in, double now)
 {
     if (rec->noMoveStates() != 0)
         return (unsigned)AnimSlot::frameOnClock(rec->animTable().lookup(ANIM_WALK_FORWARD), now);
-    return (unsigned)AnimSlot::frameAtPhase(rec->animTable().lookup(in.animCode), in.animTime);
+    return (unsigned)AnimSlot::frameFor(rec->animTable().lookup(in.animCode), in.animTime, now);
 }
 
 /* An exploding record draws its debris instead of its mesh. */
@@ -394,6 +395,12 @@ void objects(Frame &f, ThemeObjectType look, const Instance *inst, unsigned n,
         }
         end_record(f);
     }
+}
+
+bool isModel(const Frame &f, ThemeObjectType look)
+{
+    const ThemeObjectTypeSlot *slot = f.theme->slot(look);
+    return slot->instanceCount() > 0 && slot->records()[0].kind() == THEME_KIND_MODEL;
 }
 
 void fieldBuffer(Frame &f, ThemeObjectType look, const VertexBuffer *vb, unsigned vertices)
