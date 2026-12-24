@@ -637,6 +637,9 @@ void ThemeParser::objectKeyword(ThemeObjectTypeSlot *slot, bool inEnvironment,
     } else if (is(tok[0], "sideheight")) {
         if (inEnvironment && ntok > 1)
             block->flSideHeight_ = atof_f(tok[1]);
+    } else if (is(tok[0], "floorvariations")) {
+        if (inEnvironment && ntok > 1)
+            block->floorVariations_ = std::max(1, atoi(tok[1]));
     } else if (is(tok[0], "sound")) {
         if (inEnvironment && ntok > 2)
             sounds->push_back({ tok[1], tok[2] });

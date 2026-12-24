@@ -185,11 +185,40 @@ void LevelPlacements::buildWalls(const LevelMap *map, float depth)
     }
 }
 
-void LevelPlacements::build(const LevelMap *map, float sideHeight)
+/* A cell's own number, the same each time: which of the floor's looks it has. */
+static uint32_t cell_hash(unsigned u, unsigned v)
+{
+    uint32_t h = u * 0x9e3779b1u ^ v * 0x85ebca77u;
+    h = (h ^ (h >> 15)) * 0x2c1b3c6du;
+    return h ^ (h >> 13);
+}
+
+/* The floor: two triangles over the cell.  With n x n variations in the
+ * texture, half the cells have the first and the rest any, each turned one of
+ * four ways. */
+void LevelPlacements::addFloor(unsigned u, unsigned v, float y, int n)
+{
+    static const float CORNER[4][2] = { { 0, 1 }, { 0, 0 }, { 1, 0 }, { 1, 1 } };
+    const float x = (float)u, z = -(float)v, H = 0.5f;
+    unsigned cell = 0, turn = 0;
+    if (n > 1) {
+        const uint32_t h = cell_hash(u, v);
+        turn = h & 3;
+        cell = (h & 4) ? (h >> 3) % (unsigned)(n * n) : 0;
+    }
+    auto at = [&](float px, float pz, unsigned corner) {
+        const float *c = CORNER[(corner + turn) & 3];
+        return vertex(px, y, pz, 0x00ffffff, (c[0] + (float)(cell % n)) / n, (c[1] + (float)(cell / n)) / n);
+    };
+    const PlacementVertex a = at(x + H, z - H, 0), b = at(x - H, z - H, 1),
+                          c = at(x - H, z + H, 2), d = at(x + H, z + H, 3);
+    floor_.insert(floor_.end(), { a, b, d, d, b, c });
+}
+
+void LevelPlacements::build(const LevelMap *map, float sideHeight, int floorVariations)
 {
     release();
     const unsigned V = map->extentV(), U = map->extentU();
-    const float H = 0.5f;
 
     // Height by height, so each list is in height order.
     for (unsigned L = 0; L < 0x100; ++L)
@@ -206,15 +235,7 @@ void LevelPlacements::build(const LevelMap *map, float sideHeight)
                 Group g = GROUP_COUNT;
                 switch (t->objectMarker()) {
                 case TILE_KIND_01:
-                    // The floor: two triangles over the cell.
-                    floor_.insert(floor_.end(), {
-                        vertex(x + H, y, z - H, 0x00ffffff, 0.0f, 1.0f),
-                        vertex(x - H, y, z - H, 0x00ffffff, 0.0f, 0.0f),
-                        vertex(x + H, y, z + H, 0x00ffffff, 1.0f, 1.0f),
-                        vertex(x + H, y, z + H, 0x00ffffff, 1.0f, 1.0f),
-                        vertex(x - H, y, z - H, 0x00ffffff, 0.0f, 0.0f),
-                        vertex(x - H, y, z + H, 0x00ffffff, 1.0f, 0.0f),
-                    });
+                    addFloor(u, v, y, floorVariations);
                     break;
                 case TILE_STICKY:     g = GROUP_STICKY; break;
                 case TILE_EXIT:       g = GROUP_EXIT; break;

@@ -50,7 +50,8 @@ void LevelEntry_PrepareAssets(Game *g, Renderer *renderer)
     }
 
     // 4. What the frame renderer draws.
-    renderer->levelPlacements.build(g->world()->map(), renderer->themeBlock.sideHeight());
+    renderer->levelPlacements.build(g->world()->map(), renderer->themeBlock.sideHeight(),
+                                    renderer->themeBlock.floorVariations());
     renderer->scene.buildObjectList(d3d, g->extraObjects());
 
     strcpy(renderer->levelTitle, map->title());

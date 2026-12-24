@@ -309,6 +309,8 @@ public:
     SkyBackground &sky()              { return sky_; }
     const SkyBackground &sky() const  { return sky_; }
     float          sideHeight() const { return flSideHeight_; }
+    /* The floor's texture is this many tiles a side, each a variation. */
+    int            floorVariations() const { return floorVariations_ > 0 ? floorVariations_ : 1; }
 
 private:
     friend class ThemeParser;  // theme.cpp fills the block
@@ -323,6 +325,7 @@ private:
     uint8_t                 bFogEnabled_{};
     SkyBackground        sky_;  // built from the face names; drawn by sky.cpp
     float                flSideHeight_{};
+    int                  floorVariations_{};
 
     bool themeLoad(RenderDevice *d3d, TextureManager *textures, ModelManager *models,
                    char *path, std::vector<ThemeSoundLine> &sounds);
