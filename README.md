@@ -107,6 +107,9 @@ data; it is all Python, with no libraries, under `tools/freeassets/`:
 - `worlds.py`: what tells one world from another, its colours first of all.
 - `levels.py`: the maps, drawn as text.  `scripts.py`: the camera flights,
   captions and babble that introduce them.
+- `solver.py`: finds a way through each map.  `python3 tools/check_puzzles.py`
+  runs it over them, plays each solution in the game, and says how much there
+  is to work out and how easy it is to get stuck; run it after changing a map.
 - `sculpted/`: the roo, the foes, the bridges, the trees and the like: a skin,
   a skeleton and a painted texture for each.  They are made by hand, as
   sculptures in code, in `tools/sculpt/`, and checked in; `python3
