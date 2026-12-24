@@ -31,6 +31,7 @@ public:
     // Returns 1 on the two early outs taken while the entity is dying, 0
     // otherwise.
     unsigned int updateMovement(LevelMap &map, PlayEvents &events);
+    bool blockAhead(const LevelMap &map) const;
 
     // Readers shared by every entity.  Meaning is noted below only where the
     // name does not already say it.
