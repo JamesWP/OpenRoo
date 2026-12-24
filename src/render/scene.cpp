@@ -47,11 +47,7 @@ void Scene::buildObjectList(RenderDevice *d3d, ExtraObjects *leo)
         if (r->kind == EXTRA_SOUND)
             continue;
 
-        // PRESERVED: the new object is not zeroed.  Only the fields its kind
-        // uses are written, so a billboard's mesh/particle pointers and a
-        // model's radius are whatever the heap left, and animLoaded is stale
-        // unless the .ani loads.
-        SceneObject *o = new SceneObject;
+        SceneObject *o = new SceneObject();  // zeroed: only its kind's fields are written
 
         o->type = r->kind;
         if (r->kind == EXTRA_MODEL)
