@@ -5,6 +5,7 @@ A record is a model, a field (a tile-top square), a billboard or a particle
 system.  Under it go its placement keywords, then its textures, each drawn as
 a pass with its own blend, condition and effect.
 """
+from .surfaces import VARIATIONS
 from .worlds import ORBIT
 
 ADD = ("SrcBlend One", "DestBlend One")
@@ -81,14 +82,14 @@ def write(w):
     if w == ORBIT:
         player += model("glass", look("reflection", *ADD, "Environment", alive), ani="glass", extra=("NoZWrite", "NoShadow"))
 
-    plate = field(look("plate"))
+    plate = field(look("plate"))     # what stands on a tile brings the plain floor with it
     objects = {
         "John": player,
         "Catcher": catcher,
         "CatcherFX": model("catcher", look("catcher"), extra=explode) + particles("burst"),
         "Thrower": thrower,
         "ThrowerFX": model("thrower", look("thrower"), extra=explode) + particles("burst"),
-        "Plate": plate,
+        "Plate": field(look("plates")),
         "Side": field(look("side", *BLEND, "TextureAdress Wrap")),
         "Exit": field(look("exit"), look("rays", *ADD, "Turn 0.0012", "Condition Active"))
         + particles("exit", "Condition Active")
@@ -101,7 +102,7 @@ def write(w):
         "JumpPad": plate + model("jumppad", ani="jumppad", extra=("Specular",)),
         "Teleporter": field(look("teleporter"), look("swirl", *ADD, "Turn 0.003")) + particles("teleporter")
         + field(look("rays", *ADD, "Turn -0.004", "Condition Active")),
-        "Slide": model("chute", look("chevrons", "TextureAdress Wrap", "Scroll 0 -0.0012")) + model("chute_frame"),
+        "Slide": model("chute", look("chute", "TextureAdress Wrap")) + model("chute_frame"),
         "Ice": field(look("ice"), look("glint", *ADD, "TextureAdress Wrap", "Flash 1 0.00025 3")),
         "Switch": field(look("switch"), look("switch_glow", *ADD, "Pulse 0.004 0")),
         "Bridge": model("bridge", look("bridge"), ani="bridge"),
@@ -142,7 +143,7 @@ def write(w):
     lines.append("\tAmbient\t%06X" % w.ambient)
     if w.fog:
         lines.append("\tFog linear %g %g %06X" % w.fog)
-    lines += ["\tSky\t%ssky\\sky" % tex, "\tSideHeight\t1.0"]
+    lines += ["\tSky\t%ssky\\sky" % tex, "\tSideHeight\t1.0", "\tFloorVariations\t%d" % VARIATIONS]
     lines += ["\tSound %s\twaves\\%s\\%s.wav" % (event, low, wave) for event, wave in SOUNDS.items()]
     lines.append("}")
     for name, body in objects.items():

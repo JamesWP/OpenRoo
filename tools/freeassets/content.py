@@ -101,13 +101,20 @@ def _under(kind, w, files, ext):
     return {"%s/%s/%s.%s" % (kind, w.name.lower(), name, ext): data for name, data in files.items()}
 
 
+# The sculpts each world's scenes use (scenery.py), and those of them that move.
+SCULPTS = {"Meadow": ("oak", "fir", "bush", "windmill", "islet", "menhir", "fallen"),
+           "Cavern": ("crag", "mushrooms", "column", "idol", "cart", "spire"),
+           "Orbit": ("asteroid", "buggy", "rocket", "crane")}
+MOVING = ("oak", "fir", "windmill", "crane")
+
+
 def textures(w):
     t = dict(surfaces.tiles(w))
     t.update({name: P.tga(rig.load(name).texture()) for name in
-              {"Meadow": ("oak", "fir", "bush", "windmill", "islet"), "Cavern": ("crag", "mushrooms"), "Orbit": ("asteroid",)}[w.name]})
+              SCULPTS[w.name]})
     t.update({
-        "plate": surfaces.plate(w), "side": surfaces.side(w), "bridge": P.tga(rig.load(foe_shapes.BRIDGES[w.name][0]).texture()), "swirl": surfaces.swirl(),
-        "chevrons": surfaces.chevrons(w.accent, w.earth2), "atlas": materials.atlas(w), "gem": surfaces.gem(w),
+        "plate": P.tga(surfaces.plate(w)), "plates": surfaces.plates(w), "side": surfaces.side(w), "bridge": P.tga(rig.load(foe_shapes.BRIDGES[w.name][0]).texture()), "swirl": surfaces.swirl(),
+        "chute": surfaces.chute(w), "atlas": materials.atlas(w), "gem": surfaces.gem(w),
         "reflection": surfaces.reflection(w),
         "ghost": P.tga([[(70, 110, 150)] * 4] * 4),
         # Glows, drawn additively.
@@ -161,24 +168,25 @@ def foes(w):
 
 def models(w):
     m = {n: getattr(props, n)() for n in ("crystal", "ammo", "freeze", "speed", "life", "time", "protection", "paraglide",
-                                          "glider", "surprise", "bomb", "chute", "chute_frame")}
-    m.update({n: getattr(props, n)(w) for n in ("stair", "lift", "falling", "obstacle")})
+                                          "glider", "surprise", "bomb")}
+    m.update({n: getattr(props, n)(w) for n in ("stair", "lift", "falling", "obstacle", "chute", "chute_frame")})
     m["bubble"] = props.ball(0.62, seg=16, rings=10)
     for i, b in enumerate(props.blocks(w)):
         m["block%d" % i] = b
-    m["slab"] = props.sheet([(-0.5, -0.5, 0), (0.5, -0.5, 0), (0.5, 0.5, 0), (-0.5, 0.5, 0)])[:6]
+    m.update({"slab%d" % i: props.slab(i, surfaces.VARIATIONS) for i in range(surfaces.VARIATIONS ** 2)})
+    m.update({n: rig.load(n).mesh({}) for n in SCULPTS[w.name] if n not in MOVING})
     loops = {"jumppad": (props.jumppad(), 24), "platform": (props.platform(w), 20), "bridge": (foe_shapes.bridge(w), 30)}    # fps unused: the game's own phase
     if w == MEADOW:
-        m.update(islet=rig.load("islet").mesh({}), trim=props.flower())
+        m.update(trim=props.flower(), apples=props.apples())
         loops.update(oak=(foe_shapes.swaying("oak", "crown"), 7), fir=(foe_shapes.swaying("fir", "crown", much=1.4), 6),
                      windmill=(foe_shapes.windmill(), 14), flyer=(props.butterfly(), 24))
     elif w == CAVERN:
-        m.update(islet=props.stalactites(), crag=rig.load("crag").mesh({}), mushrooms=rig.load("mushrooms").mesh({}), shards=props.shards(), torch=props.torch(), trim=props.size(props.shards(5), 0.16))
+        m.update(islet=props.stalactites(), boulder=props.boulder(), shards=props.shards(), torch=props.torch(), trim=props.size(props.shards(5), 0.16))
         loops.update(flyer=(props.bat(), 24))
     else:
-        m.update(islet=rig.load("asteroid").mesh({}), module=props.module(), dish=props.dish(), flyer=props.satellite(),
+        m.update(module=props.module(), dish=props.dish(), flyer=props.satellite(),
                  trim=props.size(props.torch(), 0.32))
-        loops.update(dish_head=(props.dish_head(), 6))
+        loops.update(dish_head=(props.dish_head(), 6), crane=(foe_shapes.crane(), 8))
     files = {n: F.mdl([mesh]) for n, mesh in m.items()}
     files.update({n: F.mdl(frames) for n, (frames, _) in loops.items()})
     tables = {}
@@ -249,7 +257,7 @@ def parts():
         "textures": [(sky, (w, face)) for w in WORLDS for face in surfaces.FACES] + each(textures),
         "ui": each(ui.hud, ui.frames, ui.badges) + [(interface, ()), (ui.textures, ())],
         "sounds": each(sounds.world) + [(sounds.common, ())],
-        "levels": [(scripts.files, (WORLDS,)), (levels.files, (WORLDS,))],
+        "levels": [(scripts.files, ((w,),)) for w in WORLDS] + [(levels.files, (WORLDS,))],
     }
 
 

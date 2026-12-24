@@ -2,7 +2,8 @@
 
 Everything here is only looked at (or heard); none of it touches play.
 
-    blocks      something on each impassable cell, a torch or lamp on some
+    scene       what stands on the impassable cells, by level (SCENES): a wood's
+                trees, a mine's props; and the level's landmarks
     islets      floating rocks out in the void, with trees, a windmill, crystals
                 or station parts on them
     creatures   butterflies, bats or satellites along looping splines
@@ -16,6 +17,51 @@ random generator seeded by the level's name, so a level always looks the same.
 import math
 import random
 import zlib
+
+
+# What can stand on an impassable cell: {name: [(model, texture, moves)]}, all
+# in the one place.  Names not here are a model with a texture of its own.
+THINGS = {
+    "crate": [("block0", "atlas", False)], "stump": [("block2", "atlas", False)],
+    "oak": [("oak", "oak", True)], "fir": [("fir", "fir", True)], "windmill": [("windmill", "windmill", True)],
+    "apple": [("oak", "oak", True), ("apples", "atlas", False)],
+    "pillar": [("block0", "atlas", False)], "spikes": [("block1", "atlas", False)], "boulder": [("boulder", "atlas", False)], "barrel": [("block2", "atlas", False)],
+    "shards": [("shards", "atlas", False)], "tank": [("block1", "atlas", False)], "console": [("block2", "atlas", False)],
+    "dish": [("dish", "atlas", False), ("dish_head", "atlas", True)], "crane": [("crane", "crane", True)],
+}
+
+# Each level's scene: what its '#' cells have, dealt out at random, and what
+# stands on each group of '@' cells, in reading order: (thing, quarter turns).
+SCENES = {
+    "First": (("bush", "stump"), ()),
+    "Climb": (("fir", "bush", "oak"), (("windmill", 0),)),
+    "Ledges": (("menhir", "bush"), (("menhir", 0),)),
+    "Whee": (("oak", "bush"), (("fallen", 0), )),
+    "Pads": (("menhir",), ()),
+    "Switch": (("fir", "bush", "stump"), ()),
+    "Clocks": (("bush", "stump", "oak"), ()),
+    "Forest": (("oak", "fir", "oak", "fir", "fir", "bush"), ()),
+    "Orchard": (("apple",), ()),
+    "Rubble": (("boulder", "spikes", "barrel", "boulder"), (("cart", 0),)),
+    "Floors": (("spire",), ()),
+    "Crumble": (("column", "shards"), ()),
+    "Spring": (("spikes", "mushrooms", "boulder"), ()),
+    "Lifts": (("barrel", "pillar", "cart"), ()),
+    "Collapse": (("spikes", "boulder"), ()),
+    "Carriers": (("column", "column", "pillar"), (("idol", 0),)),
+    "Hidden": (("boulder", "spikes", "boulder", "barrel"), (("cart", 1),)),
+    "Guard": (("column", "pillar"), (("idol", 1),)),
+    "Ferry": (("crate", "asteroid", "tank"), (("buggy", 1),)),
+    "Air": (("tank", "crate"), (("rocket", 0),)),
+    "Barrage": (("crate", "tank"), ()),
+    "Circuit": (("console", "tank"), (("dish", 0),)),
+    "Dash": (("tank", "crate", "asteroid"), ()),
+    "Thieves": (("tank", "console"), (("dish", 0),)),
+    "Factory": (("crane", "crate"), ()),
+    "Runner": (("asteroid", "crate", "tank"), ()),
+    "Everything": (("crate", "tank", "crane"), (("rocket", 0),)),
+}
+SCENE = {"Meadow": (("oak", "bush", "stump"), ()), "Cavern": (("spikes",), ()), "Orbit": (("crate", "tank"), ())}      # any other map
 
 
 class Leo:
@@ -69,31 +115,59 @@ def _loop(rnd, cu, cv, h, ru, rv, wobble):
     return pts + [pts[0]]
 
 
-def build(w, name, cells, blocks):
-    """The .leo for a compiled map.  blocks is how many block models the world
-    has (props.blocks)."""
+def _groups(text):
+    """The middle of each group of touching '@' cells, in reading order."""
+    left = [(u, v) for v, row in enumerate(text.strip("\n").split("\n")) for u, c in enumerate(row) if c == "@"]
+    while left:
+        group, todo = [], [left[0]]
+        while todo:
+            u, v = todo.pop()
+            if (u, v) in left:
+                left.remove((u, v))
+                group.append((u, v))
+                todo += [(u + 1, v), (u - 1, v), (u, v + 1), (u, v - 1)]
+        us, vs = zip(*group)
+        yield group[0], ((min(us) + max(us)) / 2, (min(vs) + max(vs)) / 2)
+
+
+def build(w, name, cells, text):
+    """The .leo for a compiled map and the text it came from."""
     rnd = random.Random(zlib.crc32(("%s/%s" % (w.name, name)).encode()))
     leo = Leo(w)
     rows, cols = len(cells), len(cells[0])
     ground = {(u, v): c[0] for v, row in enumerate(cells) for u, c in enumerate(row) if c[1]}
     lo, hi = min(ground.values()), max(ground.values())
     cu, cv = (cols - 1) / 2, (rows - 1) / 2
+    things, landmarks = SCENES.get(name.split("/")[-1], SCENE[w.name])
 
+    def stand(thing, p, yaw):
+        for model, texture, moves in THINGS.get(thing, [(thing, thing, False)]):
+            leo.model(model, p, yaw, ani=moves, texture=texture)
+
+    marks = list(_groups(text))
+    assert len(marks) == len(landmarks), "%s: %d places for %d landmarks" % (name, len(marks), len(landmarks))
+    for ((u, v), at), (thing, turns) in zip(marks, landmarks):
+        stand(thing, at + (ground[u, v],), turns * math.pi / 2)
     lamps = 0
+    glyphs = text.strip("\n").split("\n")
     for (u, v), h in ground.items():
         if cells[v][u][1] != 0x16:
             continue
-        kind = rnd.randrange(blocks)
         # The game leaves the floor out under an impassable cell.
-        leo.model("slab", (u, v, h), texture="plate")
-        leo.model("block%d" % kind, (u, v, h), rnd.randrange(4) * math.pi / 2, texture="bush" if w.name == "Meadow" and kind == 1 else "atlas")
-        if lamps < 6 and w.name != "Meadow" and kind == 0:
+        leo.model("slab%d" % (rnd.randrange(4) if rnd.random() < 0.5 else 0), (u, v, h), rnd.randrange(4) * math.pi / 2, texture="plates")
+        if glyphs[v][u] == "@":
+            continue
+        thing = rnd.choice(things)
+        # What grows stands any way round; what was built, square.
+        stand(thing, (u, v, h), rnd.uniform(0, 6.28) if thing not in ("crate", "console", "column", "pillar", "cart", "buggy") else rnd.randrange(4) * math.pi / 2)
+        if lamps < 6 and thing in ("pillar", "crate"):
             lamps += 1
             top = h + 0.80
             if w.name == "Cavern":
                 leo.model("torch", (u, v, top))
                 leo.particle("fire", (u, v, top + 0.95))
-            leo.billboard("lamp", (u, v, top + (1.05 if w.name == "Cavern" else 0.2)), 0.9 if w.name == "Cavern" else 0.5)
+            if w.name != "Meadow":
+                leo.billboard("lamp", (u, v, top + (1.05 if w.name == "Cavern" else 0.2)), 0.9 if w.name == "Cavern" else 0.5)
 
     # The floor's outer corners, trimmed.
     corners = [(u, v, du, dv) for (u, v) in ground for du in (1, -1) for dv in (1, -1)
@@ -110,7 +184,7 @@ def build(w, name, cells, blocks):
     # they never hide it.
     placed = []
     for _ in range(400):
-        if len(placed) >= 9:
+        if len(placed) >= (18 if name.endswith("/Forest") else 9):
             break
         u, v = rnd.uniform(-7, cols + 6), rnd.uniform(-7, rows + 6)
         if any(math.hypot(u - a, v - b) < 3.3 for a, b in ground) or any(math.hypot(u - a, v - b) < 4.5 for a, b in placed):
@@ -124,7 +198,7 @@ def build(w, name, cells, blocks):
             if i == 0:
                 leo.model("windmill", (u, v, h), yaw, ani=True, texture="windmill")
             else:
-                tree = rnd.choice(("oak", "oak", "fir"))
+                tree = rnd.choice(("oak", "oak", "fir") if not name.endswith("/Forest") else ("fir", "fir", "oak"))
                 leo.model(tree, (u, v, h + 0.02), yaw, ani=True, texture=tree)
         elif w.name == "Cavern":
             if i % 3 == 2:
@@ -144,7 +218,7 @@ def build(w, name, cells, blocks):
         elif i % 3 == 2:
             leo.model("module", (u, v, h), yaw)
         else:
-            leo.model("islet", (u, v, h), yaw, texture="asteroid")
+            leo.model("asteroid", (u, v, h), yaw, texture="asteroid")
 
     ru, rv = cols / 2, rows / 2
     if w.name == "Meadow":

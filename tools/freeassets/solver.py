@@ -119,6 +119,8 @@ class Level:
                 if not first or h not in (bh, bp):
                     return (c, passed) if not first else None
                 return n, passed + [n]
+            if kind == SLIDE and bk != EMPTY and bh > h:
+                return "dead"             # the foot is under the floor
             refused = bk in (WALL, BLOCK) or (bk != EMPTY and bh == h + 1 and not self._climbs(kind, param, bk, d))
             if refused:
                 if first:
@@ -141,7 +143,7 @@ class Level:
             passed.append(n)
             c, h, kind, param, first = n, bh, bk, bp, False
             if bk == SLIDE:
-                d = bp
+                d, h = bp, bh - 1         # and off its foot, a height down
             elif bk == TELE:
                 c = self.tele[n]
                 h = self.cell(c, cfg)[0]

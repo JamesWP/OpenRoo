@@ -100,7 +100,7 @@ python3 tools/gen_assets.py                       # fills game/ with generated c
 
 `tools/gen_assets.py` makes every file the game needs from nothing, in under
 a minute: a small game of its own, with three worlds (Meadow, Cavern and
-Orbit) of eight levels each, which between them use nearly everything the
+Orbit) of nine levels each, which between them use nearly everything the
 original's levels do.  Nothing in it is copied or derived from the original's
 data; it is all Python, with no libraries, under `tools/freeassets/`:
 
@@ -117,7 +117,8 @@ data; it is all Python, with no libraries, under `tools/freeassets/`:
 - `rig.py`, `roo.py`, `foes.py`: their skeletons and animations.
 - `props.py`, `creatures.py`, `materials.py`: the simpler models and what the
   roo wears, and their skins.  `surfaces.py`: tiles, walls and skies.
-- `theme.py`, `scenery.py`: the `.thm` and `.leo` files that put it together.
+- `theme.py`, `scenery.py`: the `.thm` and `.leo` files that put it together;
+  `scenery.py` says what each level is dressed with, and its landmarks.
 - `sounds.py`, `ui.py`: sound effects, and the HUD and menus.
 
 Remake just one kind of file with `--only levels` (or `models`, `textures`,

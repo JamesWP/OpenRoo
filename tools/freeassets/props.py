@@ -171,25 +171,44 @@ def stair(w):
                        for i in range(0, len(side), 3) for p, n, uv in (side[i], side[i + 2], side[i + 1])]
 
 
-def chute():
-    """A slide's trough: down one height from +x to -x, uvs along it so its
-    texture can run."""
+def chute(w):
+    """A slide's trough, down one height from +x to -x: a hollowed half log, a
+    stone gutter or a steel chute.  Its own texture runs down it."""
+    section = {"Meadow": [(-0.47, 0.10), (-0.45, 0.17), (-0.41, 0.19), (-0.37, 0.16), (-0.27, 0.06), (-0.14, 0.01)],
+               "Cavern": [(-0.48, 0.12), (-0.47, 0.21), (-0.35, 0.21), (-0.32, 0.09), (-0.22, 0.03), (-0.10, 0.01)],
+               "Orbit": [(-0.47, 0.14), (-0.46, 0.20), (-0.42, 0.20), (-0.36, 0.07), (-0.28, 0.02), (-0.14, 0.01)]}[w.name]
+    section = section + [(0.0, 0.0)] + [(-y, h) for y, h in reversed(section)]
+    last = len(section) - 1
     rows = []
-    section = [(-0.46, 0.16), (-0.40, 0.17), (-0.33, 0.03), (0.0, 0.0), (0.33, 0.03), (0.40, 0.17), (0.46, 0.16)]
     for i in range(5):
         x = 0.5 - i / 4
-        z = x - 0.5 + 0.02
-        rows.append([((x, y, z + h), (-0.6, -y * 0.8 if abs(y) < 0.4 else 0, 0.8), (j / 6, i / 4)) for j, (y, h) in enumerate(section)])
+        row = []
+        for j, (y, h) in enumerate(section):
+            (y0, h0), (y1, h1) = section[max(0, j - 1)], section[min(last, j + 1)]
+            row.append(((x, y, x - 0.48 + h), (-0.6 * (y1 - y0), h0 - h1, 0.8 * (y1 - y0) + 0.05), (j / last, i / 4)))
+        rows.append(row)
     return grid(rows)
 
 
-def chute_frame():
+def chute_frame(w):
+    """Its sides and underside."""
     m = []
-    for y in (-0.44, 0.44):
-        m += skin(limb([(0.5, y, 0.13), (-0.5, y, -0.87)], [0.045, 0.045], 6), METAL)
-    bottom = [((0.5, -0.42, -0.02), (0, 0, -1), (0, 0)), ((0.5, 0.42, -0.02), (0, 0, -1), (1, 0)),
-              ((-0.5, -0.42, -1.02), (0, 0, -1), (0, 1)), ((-0.5, 0.42, -1.02), (0, 0, -1), (1, 1))]
-    return m + skin(grid([bottom[:2], bottom[2:]]), WOOD)
+    under = {"Meadow": (BARK, 0.24), "Cavern": (ROCK, 0.30), "Orbit": (METAL, 0.08)}[w.name]
+    k = 6
+    rows = []
+    for i in range(3):
+        x = 0.5 - i / 2
+        row = []
+        for j in range(k + 1):
+            a = math.pi * j / k
+            y, z = -0.47 * math.cos(a), 0.11 - (0.11 + under[1]) * math.sin(a) ** 0.8
+            row.append(((x, -y, x - 0.48 + z), (0.4, -y, -0.3 - math.sin(a)), (j / k, i / 2)))
+        rows.append(row)
+    m += skin(grid(rows), under[0])
+    if w.name == "Orbit":
+        for y in (-0.45, 0.45):
+            m += skin(limb([(0.5, y, 0.23), (-0.5, y, -0.77)], [0.035, 0.035], 6), GLOW)
+    return m
 
 
 def lift(w):
@@ -298,6 +317,9 @@ def blocks(w):
     return [_crate(METAL, DARK), tank, console]
 
 
+APPLE_REACH, APPLE_HEIGHT = 0.80, 1.62
+
+
 # ─── Scenery ─────────────────────────────────────────────────────────────────
 
 
@@ -367,6 +389,29 @@ def bat():
         m += skin(mirrored(turn(spike(0.022, 0.08, 4), "x", 10)), DARK) + skin(mirrored(move(ball(0.014, seg=4, rings=3), 0.025, -0.115, 0.02)), ENERGY)
         frames.append(m)
     return frames
+
+
+def boulder():
+    return skin(move(facet(rough(0.40, 9, 0.75, 10, 6)), z=0.22), ROCK) + skin(move(facet(rough(0.20, 4, 0.7)), 0.30, -0.26, 0.10), ROCK)
+
+
+def apples(seed=8):
+    """The fruit of an oak-sized tree."""
+    rnd = random.Random(seed)
+    m = []
+    for i in range(16):
+        a, up = i * 2.4, rnd.uniform(-0.45, 0.6)
+        r = APPLE_REACH * math.cos(up)
+        m += skin(move(ball(0.085, seg=6, rings=4), r * math.cos(a), r * math.sin(a), APPLE_HEIGHT + 0.8 * APPLE_REACH * math.sin(up)), PETAL)
+    return m
+
+
+def slab(look, n):
+    """A square of the floor in the look-th of its n x n looks, for the ground
+    under scenery."""
+    c, r = look % n, look // n
+    return sheet([(-0.5, -0.5, 0), (0.5, -0.5, 0), (0.5, 0.5, 0), (-0.5, 0.5, 0)],
+                 [((c + u) / n, (r + v) / n) for u, v in ((0, 1), (1, 1), (1, 0), (0, 0))])[:6]
 
 
 def dish():

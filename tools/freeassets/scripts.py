@@ -26,7 +26,7 @@ line on screen).
 Coordinates are a cell's (u, v) and a height, as the map's cells are.
 
 There is no recorded voice: each caption plays a babble, a run of short
-pitched syllables about as long as the caption takes to read, seeded by
+sung vowels about as long as the caption takes to read, seeded by
 its text so it is the same every run.
 """
 import math
@@ -35,6 +35,7 @@ import zlib
 
 from . import formats as F
 from . import levels
+from . import sounds
 
 # Each level's captions, in order, each with the map glyph the camera moves
 # over while it shows (the first such cell; None stays where it is, "S" is
@@ -54,9 +55,11 @@ INTROS = {
                  ("...still going the way you went in.", "b")],
     "Switch":   [("Stand on a switch to raise its bridge.", "s"),
                  ("Stand on it again, and down it goes.", "1")],
-    "Company":  [("You are not alone here.", None),
-                 ("The catcher hunts you down.\nKeep moving.", "C"),
-                 ("A snowflake buys five seconds.", "F")],
+    "Clocks":   [("Not enough time to reach the exit!", "E"),
+                 ("Every clock buys five seconds more.\nPlan your way from one to the next.", "+")],
+    "Forest":   [("You are not alone in this wood.", None),
+                 ("The catcher hunts you down.\nKeep the trees between you.", "C"),
+                 ("A snowflake stops it for five seconds.", "F")],
     "Orchard":  [("The slide is the only way out.", "↓"),
                  ("Is everything ready down there?", "~")],
     "Rubble":   [("A bomb clears everything\nright around it.", "B"),
@@ -69,6 +72,8 @@ INTROS = {
                  ("Run at the spring,\nand it carries you on over.", "j")],
     "Lifts":    [("Going up!", "="),
                  ("They do not wait for you.", None)],
+    "Collapse": [("The cave is coming down.\nRun!", "D"),
+                 ("Each clock gives you\nfive seconds more.", "+")],
     "Carriers": [("One of these has a crystal.\nIt will not hand it over.", "G"),
                  ("Bombs are very persuasive.", "B")],
     "Hidden":   [("Some crystals are buried.", "X"),
@@ -86,12 +91,15 @@ INTROS = {
                  ("The shield will see you across.", "o")],
     "Circuit":  [("Three switches, three bridges.", "s"),
                  ("Every one is in your way.", "r")],
+    "Dash":     [("Your tank is nearly empty.", "S"),
+                 ("Each clock is five more seconds of air.", "+")],
     "Thieves":  [("This one wants your crystals too.", "H"),
                  ("Get to them first.", "*")],
     "Factory":  [("They are making more of them.", "O"),
                  ("Do not hang about.", None)],
     "Runner":   [("It has a crystal, and it is\nrunning away with it.", "R"),
-                 ("Leave a bomb in its way.", "B")],
+                 ("Leave a bomb in its way.", "B"),
+                 ("Lightning makes you quick.", "z")],
     "Everything": [("Everything you have learned,\nall in one place.", None),
                  ("Good luck.", "E")],
 }
@@ -100,22 +108,25 @@ SPEED = 14.0     # characters a second a caption is read at
 SYLLABLE = 0.11  # seconds
 
 
+VOWELS = ((730, 1090), (530, 1840), (390, 1990), (570, 840), (440, 1020))      # the first two formants, Hz
+
+
 def babble(text):
-    """A voice for text: syllables at random pitches, falling at the end."""
+    """A voice for text: a vowel a syllable, some with a breath of a consonant
+    before, the pitch wandering and falling at the end."""
     rnd = random.Random(zlib.crc32(text.encode()))
     count = max(3, int(len(text) / SPEED / SYLLABLE))
-    out = []
-    base = rnd.uniform(240, 320)
+    out, at, base = [], 0.0, rnd.uniform(215, 275)
     for i in range(count):
-        f = base * rnd.choice((1.0, 1.125, 1.25, 1.5)) * (0.8 if i == count - 1 else 1.0)
-        n = int(F.RATE * SYLLABLE * rnd.uniform(0.6, 1.0))
-        for k in range(n):
-            t = k / n
-            env = math.sin(math.pi * t) ** 0.5
-            out.append(0.3 * env * (math.sin(2 * math.pi * f * k / F.RATE)
-                                    + 0.3 * math.sin(4 * math.pi * f * k / F.RATE)))
-        out += [0.0] * int(F.RATE * SYLLABLE * rnd.uniform(0.1, 0.4))
-    return F.wav(out)
+        f = base * rnd.choice((1.0, 1.06, 1.125, 1.25)) * (0.84 if i == count - 1 else 1.0)
+        long = SYLLABLE * rnd.uniform(0.75, 1.15)
+        a, b = rnd.choice(VOWELS)
+        if rnd.random() < 0.5:
+            out.append((at, sounds.air(0.035, ((0, 0), (0.4, 1), (1, 0)), [(rnd.uniform(1800, 4200), 2500, 0.6, 0.25)], i)))
+        out.append((at + 0.015, sounds.voice(((0, f), (0.4, f * 1.05), (1, f * 0.94)), long, (1.0, 0.6, 0.45, 0.35, 0.28, 0.2, 0.15, 0.1),
+                                             ((a, 170, 2.5), (b, 220, 1.8)), ((0, 0), (0.2, 1), (0.7, 0.8), (1, 0)), rough=0.01)))
+        at += long + SYLLABLE * rnd.uniform(0.0, 0.25)
+    return F.wav(sounds.master(sounds.mix(*out), "voice"))
 
 
 def find(text, glyph):

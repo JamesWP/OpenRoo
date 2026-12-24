@@ -13,56 +13,150 @@ SIZE = 128
 
 # ─── The ground ──────────────────────────────────────────────────────────────
 
+VARIATIONS = 2         # the floor's looks: this many squared, in one picture
 _GROUNDS = {}
 
 
-def _ground(w):
-    """(height, colour) of a world's plain floor, made once."""
-    if w.name not in _GROUNDS:
-        _GROUNDS[w.name] = _make_ground(w)
-    return _GROUNDS[w.name]
+def _ground(w, look=0):
+    """(height, colour) of a world's floor, made once.  Look 0 is the plain
+    one: half the floor has it, and the special tiles' rims are cut from it."""
+    if (w.name, look) not in _GROUNDS:
+        _GROUNDS[w.name, look] = {"Meadow": _turf, "Cavern": _flagstone, "Orbit": _deck}[w.name](w, look)
+    return _GROUNDS[w.name, look]
 
 
-def _make_ground(w):
-    n = P.fbm(SIZE, 4, 5, 31)
+def _near(u, v, points):
+    """The distance to the nearest of points (u, v, ...), and that point."""
+    return min((math.hypot(u - p[0], v - p[1]), p) for p in points)
+
+
+def _turf(w, look):
+    """Mown turf, a worn rim round each square: plain, with daisies, with
+    clover, with a bare patch and pebbles."""
+    n, blades = P.fbm(SIZE, 4, 5, 31), P.fbm(SIZE, 32, 2, 32, 14)
     edge = P.bevel(SIZE, 0.07, 0.10)
     a, b, joint = P.rgb(w.ground), P.rgb(w.ground2), P.rgb(w.joint)
-    if w.name == "Meadow":       # mown turf, a worn rim round each square
-        blades = P.fbm(SIZE, 32, 2, 32, 14)
-        rnd = random.Random(4)
-        dots = [(rnd.uniform(0.15, 0.85), rnd.uniform(0.15, 0.85), rnd.choice((0xffffff, 0xffe070, 0xffb0d0))) for _ in range(7)]
+    rnd = random.Random(40 + look)
+    spots = [(rnd.uniform(0.14, 0.86), rnd.uniform(0.14, 0.86), rnd.random()) for _ in range((1, 11, 20, 9)[look])]
+    bare = P.fbm(SIZE, 5, 4, 36)
+    height = [[0.55 * p + 0.5 * q for p, q in zip(r, s)] for r, s in zip(blades, edge)]
 
-        def colour(x, y):
-            c = P.mix(joint, P.mix(a, b, blades[y][x] * 1.4 + n[y][x] - 0.75), 0.25 + 0.75 * edge[y][x])
+    def colour(x, y):
+        u, v = (x + 0.5) / SIZE, (y + 0.5) / SIZE
+        c = P.mix(joint, P.mix(a, b, blades[y][x] * 1.4 + n[y][x] - 0.75), 0.25 + 0.75 * edge[y][x])
+        d, (pu, pv, r) = _near(u, v, spots)
+        turn = math.atan2(v - pv, u - pu) + 6 * r
+        if look == 1:                                   # daisies and buttercups
+            if d < 0.016:
+                return (255, 200, 60)
+            if d < 0.034 + 0.012 * math.cos(turn * 7):
+                height[y][x] += 0.35
+                return P.rgb((0xffffff, 0xffe070, 0xffb0d0)[int(r * 3)])
+        elif look == 2:                                 # clover, three leaves each
+            leaf = 0.034 * abs(math.cos(turn * 1.5)) ** 0.5 + 0.012
+            if d < leaf:
+                height[y][x] += 0.30
+                return P.mix((58, 122, 48), (150, 205, 110), 0.75 if abs(d - leaf * 0.55) < 0.005 else 0.25 + 0.3 * r)
+        elif look == 3:                                 # worn to the earth, pebbles in it
+            k = P.step(0.30, 0.18, math.hypot(u - 0.5, v - 0.5) + 0.5 * (bare[y][x] - 0.5))
+            size = 0.020 + 0.022 * r
+            if d < size and k > 0.4:
+                height[y][x] = 0.9 + math.sqrt(1 - (d / size) ** 2)
+                return P.mix((128, 122, 110), (196, 190, 176), r)
+            height[y][x] -= 0.25 * k
+            c = P.mix(c, P.mix((112, 82, 50), (166, 128, 82), n[y][x] * 1.4 - 0.2), k)
+        return c
+    pic = P.picture(SIZE, colour)
+    return height, pic
+
+
+def _flagstone(w, look):
+    """Worn flagstones: one slab, four laid square, one mossed over, one cut
+    with a faintly lit knot."""
+    n = P.fbm(SIZE, 4, 5, 31 + 7 * look)
+    edge = P.bevel(SIZE, 0.07, 0.10)
+    a, b, joint = P.rgb(w.ground), P.rgb(w.ground2), P.rgb(w.joint)
+    cracks = [[P.step(0.0, (0.03, 0.03, 0.05, 0.02)[look], q[1]) for q in row] for row in P.cells(SIZE, (2, 2, 3, 2)[look], 33 + look)]
+    moss = P.fbm(SIZE, 5, 4, 38)
+
+    def seams(u, v):
+        if look != 1:
+            return 1.0
+        return P.step(0.0, 0.03, min(abs(u - 0.42), abs(v - (0.60 if u < 0.42 else 0.36))) - 0.008)
+
+    def knot(u, v):
+        if look != 3:
+            return 0.0
+        x, y = abs(u - 0.5), abs(v - 0.5)
+        r = math.hypot(x, y)
+        line = min(abs(r - 0.27), abs(x + y - 0.27), abs(abs(x - y) - 0.0) if r < 0.19 else 1.0)
+        return P.step(0.020, 0.010, line)
+    joints, cut = P.field(SIZE, seams), P.field(SIZE, knot)
+    height = [[0.5 * n[y][x] + 0.8 * edge[y][x] * joints[y][x] + 0.35 * cracks[y][x] - 0.45 * cut[y][x] for x in range(SIZE)] for y in range(SIZE)]
+
+    def colour(x, y):
+        tint = 0.0
+        if look == 1:
             u, v = (x + 0.5) / SIZE, (y + 0.5) / SIZE
-            for du, dv, k in dots:
-                d = math.hypot(u - du, v - dv)
-                if d < 0.022:
-                    return P.mix(P.rgb(k), (255, 200, 60), 1.0 if d < 0.008 else 0.0)
-            return c
-        return [[0.55 * p + 0.5 * q for p, q in zip(r, s)] for r, s in zip(blades, edge)], P.picture(SIZE, colour)
-    if w.name == "Cavern":       # one worn flagstone, cracked
-        c = P.cells(SIZE, 3, 33)
-        crack = [[P.step(0.0, 0.05, v[1]) for v in row] for row in c]
-        h = [[0.5 * n[y][x] + 0.8 * edge[y][x] + 0.35 * crack[y][x] for x in range(SIZE)] for y in range(SIZE)]
-        return h, P.picture(SIZE, lambda x, y: P.mix(joint, P.mix(a, b, n[y][x] * 2 - 0.5), edge[y][x] * (0.5 + 0.5 * crack[y][x])))
+            tint = (0.0, 0.30, -0.25, 0.12)[2 * (u < 0.42) + (v < (0.60 if u < 0.42 else 0.36))]
+        c = P.mix(joint, P.mix(a, b, n[y][x] * 2 - 0.5 + tint), edge[y][x] * joints[y][x] * (0.5 + 0.5 * cracks[y][x]))
+        if look == 2:
+            k = P.step(0.46, 0.62, moss[y][x] + 0.18 * (1 - cracks[y][x]))
+            height[y][x] += 0.3 * k
+            c = P.mix(c, P.mix((38, 84, 74), (84, 146, 116), n[y][x] * 1.6 - 0.3), 0.85 * k)
+        return P.mix(c, P.mix(P.rgb(w.glow), c, 0.55), cut[y][x])
+    pic = P.picture(SIZE, colour)
+    return height, pic
 
-    def deck(u, v):              # Orbit: a deck plate, treaded and bolted
+
+def _deck(w, look):
+    """Deck plates, bolted: treaded, a smooth two-part one, a grating, a hatch."""
+    n = P.fbm(SIZE, 4, 5, 31 + 5 * look)
+    a, b, joint = P.rgb(w.ground), P.rgb(w.ground2), P.rgb(w.joint)
+
+    def relief(u, v):
         x, y = min(u, 1 - u), min(v, 1 - v)
-        bolt = max(0.0, 1 - math.hypot(x - 0.12, y - 0.12) / 0.03)
-        tread = 0.0
-        if x > 0.2 and y > 0.2:
+        h = P.step(0.0, 0.05, min(x, y)) + 0.5 * max(0.0, 1 - math.hypot(x - 0.12, y - 0.12) / 0.03)
+        if look == 0 and x > 0.2 and y > 0.2:
             p, q = (u + v) * 8 % 1, (u - v) * 8 % 1
             k = (int((u + v) * 8) + int((u - v) * 8 + 16)) % 2
-            tread = 0.35 * P.step(0.30, 0.42, 0.5 - abs((p if k else q) - 0.5) + 0.12)
-        return P.step(0.0, 0.05, min(x, y)) + 0.5 * bolt + tread - 0.35 * (abs(max(0.5 - x, 0.5 - y) - 0.32) < 0.012)
-    h = P.field(SIZE, deck)
-    return h, P.picture(SIZE, lambda x, y: P.mix(joint, P.mix(a, b, n[y][x] * 1.6 - 0.3), min(1.0, h[y][x])))
+            h += 0.35 * P.step(0.30, 0.42, 0.5 - abs((p if k else q) - 0.5) + 0.12)
+        if look == 1:
+            h -= 0.6 * (abs(u - 0.5) < 0.012)
+            h += 0.5 * max(0.0, 1 - math.hypot(abs(u - 0.5) - 0.06, (v * 4 % 1 - 0.5) / 4) / 0.018)
+        if look == 2 and x > 0.18 and y > 0.18:
+            h -= 0.9 * (v * 14 % 1 < 0.45) * (abs(u - 0.5) > 0.02)
+        if look == 3:
+            r = math.hypot(u - 0.5, v - 0.5)
+            h -= 0.55 * (abs(r - 0.33) < 0.014) + 0.45 * (abs(max(abs(u - 0.5) * 2.4, abs(v - 0.5) * 5) - 0.42) < 0.05)
+        else:
+            h -= 0.35 * (abs(max(0.5 - x, 0.5 - y) - 0.32) < 0.012) * (look != 1)
+        return h
+    height = P.field(SIZE, relief)
+    orange = P.rgb(w.accent)
+
+    def colour(x, y):
+        u, v = (x + 0.5) / SIZE, (y + 0.5) / SIZE
+        c = P.mix(joint, P.mix(a, b, n[y][x] * 1.6 - 0.3), min(1.0, max(0.12, height[y][x])))
+        if look == 1 and u > 0.52 and 0.72 < v < 0.80 and u < 0.88:
+            c = P.mix(c, orange if int((u * 1.0 + v) * 22) % 2 else (40, 44, 50), 0.75)
+        if look == 3 and 0.345 < math.hypot(u - 0.5, v - 0.5) < 0.375:
+            c = P.mix(c, orange, 0.7 * P.step(0.25, 0.45, n[y][x]))
+        return c
+    return height, P.picture(SIZE, colour)
 
 
-def plate(w):
-    h, c = _ground(w)
-    return P.tga(P.shade(h, c, 1.0 if w.name != "Cavern" else 2.0))
+def plate(w, look=0):
+    h, c = _ground(w, look)
+    return P.shade(h, c, 1.0 if w.name != "Cavern" else 2.0)
+
+
+def plates(w):
+    """The floor's looks, VARIATIONS across and down (LevelPlacements::addFloor
+    deals them out)."""
+    n = VARIATIONS
+    looks = [plate(w, i) for i in range(n * n)]
+    return P.tga([[px for i in range(n) for px in looks[j * n + i][y]] for j in range(n) for y in range(SIZE)])
 
 
 def _inset(w, fill, relief, strength=2.0, inner=0.13, glowing=None):
@@ -184,14 +278,43 @@ def swirl():
     return P.tga(P.picture(128, px))
 
 
-def chevrons(colour, dark):
-    """The slide's running arrows, along v."""
-    def px(x, y):
-        u, v = (x + 0.5) / 64, (y + 0.5) / 64
-        k = P.step(0.30, 0.22, abs(((v + abs(u - 0.5) * 0.7) % 1.0) - 0.5) * 2)
-        s = 0.75 + 0.5 * abs(u - 0.5)
-        return tuple(c * s for c in P.mix(P.rgb(dark), P.rgb(colour), 0.15 + k))
-    return P.tga(P.picture(64, px))
+def chute(w):
+    """What a slide is made of, u across it and v down it; it runs on from one
+    height to the next."""
+    n = P.fbm(SIZE, 4, 4, 71)
+    if w.name == "Meadow":            # half a log, its inside polished by use
+        long = P.fbm(SIZE, 22, 3, 72, 2)
+        worn = lambda u: math.exp(-((u - 0.5) / 0.16) ** 2)
+
+        def colour(x, y):
+            u = (x + 0.5) / SIZE
+            c = P.mix((116, 74, 38), (206, 158, 98), long[y][x] * 1.7 - 0.35)
+            c = P.mix(c, (236, 200, 142), 0.45 * worn(u))
+            return P.mix(c, (88, 62, 42), 1.0 - P.step(0.05, 0.12, min(u, 1 - u) + 0.05 * (n[y][x] - 0.5)))
+        return P.tga(P.shade(long, P.picture(SIZE, colour), 1.6))
+    if w.name == "Cavern":            # a stone gutter, water-worn, crystal in the cracks
+        veins = P.cells(SIZE, 3, 73)
+        height = [[0.7 * n[y][x] + 0.3 * P.step(0.0, 0.05, veins[y][x][1]) for x in range(SIZE)] for y in range(SIZE)]
+
+        def colour(x, y):
+            u = (x + 0.5) / SIZE
+            smooth = math.exp(-((u - 0.5) / 0.20) ** 2)
+            c = P.mix(P.mix((62, 56, 72), (132, 122, 146), n[y][x] * 1.8 - 0.4), (158, 168, 190), 0.45 * smooth)
+            return P.mix(c, P.rgb(w.glow), 0.55 * P.step(0.030, 0.010, veins[y][x][1]) * (veins[y][x][2] > 0.55))
+        return P.tga(P.shade(height, P.picture(SIZE, colour), 2.0))
+
+    def panel(u, v):                  # brushed steel, arrows painted on it
+        return P.step(0.0, 0.03, min(v, 1 - v)) + 0.5 * max(0.0, 1 - math.hypot(min(u, 1 - u) - 0.20, abs(v - 0.5) - 0.40) / 0.022)
+    brushed = P.fbm(SIZE, 30, 2, 74, 2)
+
+    def colour(x, y):
+        u, v = (x + 0.5) / SIZE, (y + 0.5) / SIZE
+        c = P.mix((112, 122, 134), (184, 194, 206), brushed[y][x] * 1.3 - 0.15)
+        arrow = v + abs(u - 0.5) * 0.9 - 0.62
+        if abs(u - 0.5) < 0.17 and abs(arrow) < 0.075:
+            c = P.mix(c, P.rgb(w.accent), 0.85 * P.step(0.20, 0.36, n[y][x]))
+        return c
+    return P.tga(P.shade(P.field(SIZE, panel), P.picture(SIZE, colour), 0.8))
 
 
 TAU = 2 * math.pi

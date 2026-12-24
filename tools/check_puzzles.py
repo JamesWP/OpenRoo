@@ -16,6 +16,9 @@ bot instead.  The columns:
     keys   steps and turns of the whole solution
     traps  of the positions there are, the share the exit is out of reach from
     luck   how often someone who takes any way on at random gets through
+
+A race (a map with clocks) must also take longer than its limit, or the clocks
+would be no use.
 """
 import argparse
 import concurrent.futures
@@ -31,6 +34,7 @@ import backtest  # noqa: E402
 from freeassets import levels, solver  # noqa: E402
 
 FOES = "CTGARHUWKMNO"
+CLOCK = "+"
 
 
 def solve(job):
@@ -66,6 +70,7 @@ def main():
     args = ap.parse_args()
     every = [(w, n, t) for w, ls in levels.LEVELS.items() for n, _, _, t in ls]
     wanted = [(i, w, n, t) for i, (w, n, t) in enumerate(every) if not args.levels or n in args.levels]
+    limits = {n: limit for ls in levels.LEVELS.values() for n, _, limit, t in ls if CLOCK in t}
     bad = 0
     with concurrent.futures.ProcessPoolExecutor(args.jobs) as pool:
         solved = {}
@@ -77,10 +82,11 @@ def main():
             out = tempfile.mkdtemp(prefix="puzzles-")
             jobs = [(i, w, n, t, solved[n], out) for i, w, n, t in wanted]
             for name, how, r in pool.map(play, jobs):
-                fine = r.get("outcome") == "complete"
+                seconds = r.get("game_ms", r.get("elapsed_ms", 0)) / 1000
+                fine = r.get("outcome") == "complete" and seconds > limits.get(name, 0)
                 bad += not fine
                 print("%-12s played by the %s: %s, %.0f s%s" % (
-                    name, how, r.get("outcome"), r.get("game_ms", r.get("elapsed_ms", 0)) / 1000, "" if fine else "  " + str(r)[:400]), flush=True)
+                    name, how, r.get("outcome"), seconds, " of %d and the clocks'" % limits[name] if name in limits and fine else "" if fine else "  " + str(r)[:400]), flush=True)
             shutil.rmtree(out) if not bad else print("logs in", out)
     return bad != 0
 
