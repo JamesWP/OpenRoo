@@ -1,9 +1,10 @@
-"""The Basic levels' instruction scripts (.jjs) and their voices.
+"""The levels' instruction scripts (.jjs) and their voices.
 
 A level's script, InstructionScripts/<theme>/<level>.jjs, plays before the
-level starts (script/scriptplayer.cpp): here a sweep of the camera round the
-map, then the camera visits the objects its captions describe, each caption
-with a voice, and settles on the start.
+level starts (script/scriptplayer.cpp).  It is a series of shots, each the
+camera flying a spline while it looks at one thing: round the whole level from
+far out and down into it, then a swoop past each object a caption describes,
+every one from a new side, with a voice; then it settles on the start.
 Enter skips it.
 
 The script language, as the game reads it: entries end with ';' and a
@@ -16,7 +17,9 @@ line on screen).
                                the gotoxyz point from distance away
     setcamposxyz / setcamtargetxyz u,v,h
                                the spline's start and what it looks at
-    splinexyz <seconds> u,v,h ...   the camera's path through those points
+    splinexyz <seconds> u,v,h ...   the camera's path, one Bezier curve: it
+                               starts and ends on the first and last points
+                               and is drawn towards the others
     distance <d>   gotoxyz u,v,h   movetoxyz u,v,h,<speed>
     text <caption>   wait <seconds>   break (the end: play begins)
 
@@ -37,35 +40,63 @@ from . import levels
 # over while it shows (the first such cell; None stays where it is, "S" is
 # the start).  Keep them short: about 48 characters to a line.
 INTROS = {
-    "First":  [("Welcome to Open Roo.", "S"),
-               ("Collect every crystal...", "*"),
-               ("...then reach the green exit\nbefore time runs out.", "E")],
-    "Gaps":   [("Holes everywhere.", None),
-               ("Step off the edge and you fall:\nwatch where you walk.", "S")],
-    "Climb":  [("Stairs take you up one step at a time.", ">"),
-               ("The lift at the end carries you\nto the top.", "=")],
-    "Foes":   [("You are not alone here.", None),
-               ("The catcher hunts you down.\nKeep moving.", "C"),
-               ("Blocks stand in everyone's way.", "#")],
-    "Pads":   [("Teleporters carry you across the gaps.", "a"),
-               ("Each pad sends you to its partner.", "b")],
-    "Switch": [("No way across... yet.", "-"),
-               ("Stand on the switch to raise the bridge.", "s")],
-    "Floors": [("Ice slides you along.", "i"),
-               ("Glue holds you, but only once.", "g"),
-               ("Yellow tiles fall away\nafter you step off.", "d"),
-               ("The snowflake freezes your foes.", "F")],
-    "Air":    [("Ride the platform across.", "P"),
-               ("Beware the thrower.", "T"),
-               ("The lift takes you up.", "="),
-               ("Take the paraglider\nand step off the edge.", "p")],
-    "Bonus":  [("Help yourself.", "S"),
-               ("Bombs, lives, freeze and time.", "L"),
-               ("Protection keeps the catcher off.", "o"),
-               ("Speed... and surprises.", "?"),
-               ("Here comes the catcher.", "C")],
-    "Bombs":  [("Pick up the bombs.", "B"),
-               ("Blow the blocks apart to reach the exit.", "x")],
+    "First":    [("Welcome to Open Roo.", "S"),
+                 ("Collect every crystal...", "*"),
+                 ("...then reach the green exit\nbefore time runs out.", "E")],
+    "Gaps":     [("Holes everywhere.", None),
+                 ("Step off the edge and you fall:\nwatch where you hop.", "S")],
+    "Climb":    [("Stairs take you up one step at a time.", ">"),
+                 ("The lift at the end carries you\nto the top.", "=")],
+    "Company":  [("You are not alone here.", None),
+                 ("The catcher hunts you down.\nKeep moving.", "C"),
+                 ("Blocks stand in everyone's way.", "#")],
+    "Pads":     [("Teleporters carry you across the gaps.", "a"),
+                 ("Each pad sends you to its partner.", "b")],
+    "Switch":   [("No way across... yet.", "-"),
+                 ("Stand on the switch to raise the bridge.", "s")],
+    "Whee":     [("Slides only go one way: down.", "→"),
+                 ("Look before you leap.", "↓")],
+    "Bonus":    [("Help yourself.", "S"),
+                 ("Bombs, lives, freeze and time.", "L"),
+                 ("Protection keeps the catcher off.", "o"),
+                 ("Speed... and surprises.", "?"),
+                 ("Here comes the catcher.", "C")],
+    "Rubble":   [("Pick up the bombs.", "B"),
+                 ("Blow the blocks apart to reach the exit.", "x")],
+    "Hidden":   [("Some crystals are buried.", "X"),
+                 ("Bombs will dig them out.", "B")],
+    "Spring":   [("Too high to climb.", "6"),
+                 ("Hop on the spring, and steer\nfor the ledge at the top.", "j")],
+    "Crumble":  [("Cracked slabs drop behind you.", "D"),
+                 ("Some come back. Most do not.\nPlan your route.", "d")],
+    "Floors":   [("Ice slides you along.", "i"),
+                 ("Glue holds you, but only once.", "g"),
+                 ("Cracked slabs fall away\nafter you step off.", "d"),
+                 ("The snowflake freezes your foes.", "F")],
+    "Carriers": [("One of these has a crystal.\nIt will not hand it over.", "G"),
+                 ("Bombs are very persuasive.", "B")],
+    "Guard":    [("This one does not chase you.\nIt waits by the exit.", "U"),
+                 ("A snowflake buys five seconds.", "F")],
+    "Lifts":    [("Going up!", "="),
+                 ("They do not wait for you.", None)],
+    "Air":      [("Ride the shuttle across.", "P"),
+                 ("Beware the thrower.", "T"),
+                 ("The lift takes you up.", "="),
+                 ("Take the paraglider\nand step off the edge.", "p")],
+    "Ferry":    [("Shuttles run both ways.", "P"),
+                 ("Change here for the exit.", "Q")],
+    "Circuit":  [("Two switches, two pairs of decks.", "s"),
+                 ("Each raises its own.", "t")],
+    "Thieves":  [("This one wants your crystals too.", "H"),
+                 ("Get to them first.", "*")],
+    "Barrage":  [("Heads down!", "T"),
+                 ("The shield will see you across.", "o")],
+    "Factory":  [("They are making more of them.", "O"),
+                 ("Do not hang about.", None)],
+    "Runner":   [("It has a crystal, and it is\nrunning away with it.", "R"),
+                 ("Leave a bomb in its way.", "B")],
+    "Everything": [("Everything you have learned,\nall in one place.", None),
+                 ("Good luck.", "E")],
 }
 
 SPEED = 14.0     # characters a second a caption is read at
@@ -98,47 +129,76 @@ def find(text, glyph):
     raise ValueError("no %r on the map" % glyph)
 
 
+def orbit(centre, start, sweep, radius, height, points):
+    """Points round centre from the angle start through sweep (radians): the
+    distance and the height above it go evenly from their first to their
+    second value.  The inner points are pushed out, as a Bezier cuts corners."""
+    out = []
+    for i in range(points):
+        t = i / (points - 1)
+        a = start + sweep * t
+        r = radius[0] + (radius[1] - radius[0]) * t
+        if 0 < i < points - 1:
+            r *= 1 + 0.045 * sweep * sweep / (points - 1)
+        out.append((centre[0] + r * math.cos(a), centre[1] + r * math.sin(a),
+                    centre[2] + height[0] + (height[1] - height[0]) * t))
+    return out
+
+
+def shot(path, target, seconds):
+    """The camera along path for that long, looking at target.  The spline is
+    given longer than the shot: when one ends the game mirrors the target's v
+    (ScriptPlayer::updateSpline), so the next command must come first."""
+    at = lambda p: "%.2f,%.2f,%.2f" % p
+    return ["setcamposxyz " + at(path[0]), "setcamtargetxyz " + at(target),
+            "splinexyz %d\n%s" % (int(seconds) + 1, "\n".join(at(p) for p in path)), "wait %g" % seconds]
+
+
 def script(theme, name, text, captions):
-    """The script for one level: a sweep round the map, then a visit to each
-    caption's object while it shows, ending on the start."""
+    """The script for one level."""
+    rnd = random.Random(zlib.crc32(name.encode()))
     cells, _ = levels.compile_map(text)
     rows, cols = len(cells), len(cells[0])
     tops = [c[0] for row in cells for c in row if c[0]]
-    lo, hi = min(tops), max(tops)
-    cu, cv, ch = cols / 2, rows / 2, (lo + hi) / 2
-    up = hi + 6
+    hi = max(tops)
+    middle = ((cols - 1) / 2, (rows - 1) / 2, sum(tops) / len(tops))
+    reach = math.hypot(cols, rows) / 2
 
-    def at(u, v, h):
-        return "%g,%g,%g" % (u, v, h)
-
-    def cell(glyph):
-        u, v = find(text, glyph)
-        return u, v, cells[v][u][0] or ch
-
-    lines = []
-    for i, _ in enumerate(captions):
-        lines.append("initwave waves\\%s\\Voice\\%s_%02d.wav %d" % (theme, name, i + 1, i))
-    # Round the map's corners, high up, looking at its middle.
-    path = [(-4, -4, up + 4), (cu, -5, up + 2), (cols + 4, -4, up + 2), (cols + 5, cv, up),
-            (cols + 4, rows + 4, up), (cu, rows + 5, up + 2), (-4, rows + 4, up + 4),
-            (-4, rows + 4, up + 4)]
-    lines += ["observe 1", "text\n", "setcamposxyz " + at(*path[0]),
-              "setcamtargetxyz " + at(cu, cv, ch),
-              "splinexyz 10\n" + "\n".join(at(*p) for p in path), "wait 9"]
-    # Then close in on each object in turn, its caption showing.
-    lines += ["observe 2", "distance 8", "gotoxyz " + at(cu, cv, ch), "distance 5"]
+    lines = ["initwave waves\\%s\\Voice\\%s_%02d.wav %d" % (theme, name, i + 1, i) for i in range(len(captions))]
+    lines += ["observe 1", "text\n"]
+    # In from far out, most of the way round, down to skim the near side.
+    side, way = rnd.uniform(0, 2 * math.pi), rnd.choice((1, -1))
+    lines += shot(orbit(middle, side, way * 4.6, (reach + 9, reach * 0.55 + 3), (hi - middle[2] + 11, hi - middle[2] + 3), 9),
+                  middle, 7.5)
+    side += way * 4.6
     for i, (caption, glyph) in enumerate(captions):
+        seconds = max(3.0, round(len(caption) / SPEED + 1.4, 1))
+        way = -way
+        side += rnd.uniform(1.4, 2.4)
         if glyph:
-            lines += ["movetoxyz %s,6" % at(*cell(glyph))]
-        lines += ["text\n" + caption, "playwave %d" % i,
-                  "wait %g" % max(2.5, round(len(caption) / SPEED + 1, 1))]
-    lines += ["text\n", "movetoxyz %s,6" % at(*cell("S")), "distance 3", "wait 1", "break"]
+            u, v = find(text, glyph)
+            target = (float(u), float(v), cells[v][u][0] + 0.4)
+            # Down past it, close, and up a little on the way out.
+            path = orbit(target, side, way * 2.1, (8.0, 3.4), (6.0, 2.0), 6)
+            path[-1] = path[-1][:2] + (path[-1][2] + 0.8,)
+        else:
+            target = middle              # over the level, from one end to the other
+            a, b = (math.cos(side), math.sin(side)), (math.cos(side + 2.7), math.sin(side + 2.7))
+            far = reach + 4
+            path = [(middle[0] + a[0] * far, middle[1] + a[1] * far, hi + 3.0),
+                    (middle[0] + a[0] * far * 0.4, middle[1] + a[1] * far * 0.4, hi + 9.0),
+                    (middle[0] + b[0] * far * 0.4, middle[1] + b[1] * far * 0.4, hi + 9.0),
+                    (middle[0] + b[0] * far, middle[1] + b[1] * far, hi + 4.0)]
+        moves = shot(path, target, seconds)
+        lines += moves[:-1] + ["text\n" + caption, "playwave %d" % i, moves[-1]]
+    u, v = find(text, "S")
+    lines += ["text\n", "observe 2", "distance 3", "gotoxyz %d,%d,%d" % (u, v, cells[v][u][0]), "wait 0.5", "break"]
     return ("".join(l + ";\n" for l in lines)).replace("\n", "\r\n").encode("ascii")
 
 
-def files(theme):
+def files(worlds):
     out = {}
-    for name, _title, _limit, text in levels.LEVELS:
+    for theme, name, text in ((w.name, name, text) for w in worlds for name, _, _, text in levels.LEVELS[w.name]):
         captions = INTROS.get(name)
         if not captions:
             continue
