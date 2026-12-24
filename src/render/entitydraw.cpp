@@ -2,6 +2,7 @@
  * entity through its accessors and draws through themedraw; the frame's time
  * (f.now) and the World's clock are the only clocks. */
 
+#include <algorithm>
 #include <math.h>
 #include <stdint.h>
 #include "entitydraw.h"
@@ -267,9 +268,35 @@ static bool bridge_deck(const BridgeObject &br, draw::FieldVertex v[4], double t
     return true;
 }
 
-/* A bridge's deck, in the effects pass. */
+/* A bridge of models, one to a cell, facing the way it extends.  Each plays
+ * its walk clip once as the deck's end passes over its cell, so it opens out
+ * as the bridge extends and folds up as it retracts. */
+static void draw_model_bridge(draw::Frame &f, const BridgeObject &br)
+{
+    const float du = br.posU() - br.restU(), dv = br.posV() - br.restV();
+    const float len = sqrtf(du * du + dv * dv);
+    const float step = br.step() > 0 ? 1.0f : -1.0f;
+    const bool alongU = (signed char)br.axis() == 1;
+    for (int i = 0; (float)i < len; i++) {
+        draw::Instance in;
+        in.pos = { br.restU() + (alongU ? step * i : 0.0f), br.restY(),
+                   -(br.restV() + (alongU ? 0.0f : step * i)) };
+        in.rot.y = facing_yaw(alongU ? (step > 0 ? 2 : 4) : (step > 0 ? 3 : 1));
+        in.animCode = ANIM_WALK_FORWARD;
+        in.animTime = std::min(1.0f, len - (float)i);
+        draw::objects(f, THEME_OBJ_BRIDGE, &in);
+    }
+}
+
+/* A bridge: its theme's models with the solid things, or its deck in the
+ * effects pass. */
 static void draw_bridge(draw::Frame &f, draw::Pass pass, const BridgeObject &b)
 {
+    if (draw::isModel(f, THEME_OBJ_BRIDGE)) {
+        if (pass == draw::Pass::Opaque)
+            draw_model_bridge(f, b);
+        return;
+    }
     draw::FieldVertex q[1][4];
     if (pass != draw::Pass::Effects || !bridge_deck(b, q[0], f.now))
         return;

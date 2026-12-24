@@ -4,6 +4,7 @@ list of them for a model whose frames loop."""
 import math
 import random
 
+from . import rig
 from .materials import (BARK, BELLY, CLOTH, DARK, ENERGY, GLOW, GOLD, LEAF, METAL, PETAL, ROCK, SHELL, WHITE, WOOD)
 from .mesh import (ball, block, facet, grid, lathe, limb, mirrored, move, sheet, size, skin, torus, turn)
 
@@ -277,25 +278,11 @@ def _crate(material=WOOD, frame=BARK):
     return m
 
 
-def _bush(seed, flowers=True):
-    rnd = random.Random(seed)
-    m = []
-    for i in range(6):
-        a = i * 1.1 + rnd.random()
-        r = 0.21 if i else 0.0
-        m += skin(move(ball(0.21 + 0.07 * rnd.random(), seg=8, rings=5), r * math.cos(a), r * math.sin(a), 0.24 + 0.22 * (i == 0) + 0.08 * rnd.random()), LEAF)
-    for i in range(7 if flowers else 0):
-        a, z = rnd.uniform(0, TAU), rnd.uniform(0.25, 0.6)
-        r = 0.44 - 0.28 * max(0.0, z - 0.35)
-        m += skin(move(ball(0.04, seg=5, rings=3), r * math.cos(a), r * math.sin(a), z), PETAL if i % 2 else WHITE)
-    return m
-
-
 def blocks(w):
     if w.name == "Meadow":
         stump = skin(lathe([(0.44, 0), (0.34, 0.10), (0.31, 0.50), (0.33, 0.56), (0.0, 0.57)], 11), BARK) \
             + skin(move(ball(0.13, 0.13, 0.05, 8, 4), 0.33, 0.05, 0.36), PETAL) + skin(move(ball(0.10, 0.10, 0.04, 8, 4), -0.30, -0.16, 0.24), PETAL)
-        return [_crate(), _bush(3), stump]
+        return [_crate(), rig.load("bush").mesh({}), stump]
     if w.name == "Cavern":
         pillar = skin(lathe([(0.40, 0), (0.40, 0.10), (0.27, 0.16), (0.24, 0.62), (0.30, 0.70), (0.17, 0.80), (0.0, 0.76)], 9, True), ROCK)
         stal = skin(move(rough(0.38, 5, 0.4), z=0.08), ROCK)
@@ -312,45 +299,6 @@ def blocks(w):
 
 
 # ─── Scenery ─────────────────────────────────────────────────────────────────
-
-def islet(r=1.3, seed=1, top=LEAF):
-    """A floating rock with something growing on top, its top at z 0."""
-    rnd = random.Random(seed)
-    m = []
-    base = facet(lathe([(0.0, -1.5 * r), (0.30 * r, -1.0 * r), (0.72 * r, -0.42 * r), (0.98 * r, -0.10 * r), (r, 0.0)], 10))
-    jig = {}
-
-    def shake(p):
-        k = jig.setdefault((round(p[0], 3), round(p[1], 3), round(p[2], 3)), (rnd.uniform(-0.1, 0.1), rnd.uniform(-0.1, 0.1), rnd.uniform(-0.16, 0.1)))
-        return tuple(a + b * r * (p[2] < -0.05) for a, b in zip(p, k))
-    m += skin(facet([(shake(p), n, uv) for p, n, uv in base]), ROCK, 2)
-    return m + skin(lathe([(r, -0.12), (r * 1.04, -0.03), (r * 0.96, 0.05), (r * 0.5, 0.11), (0.0, 0.13)], 12), top, 2)
-
-
-def tree(seed=1):
-    rnd = random.Random(seed)
-    m = skin(limb([(0, 0, 0), (0.05, 0.03, 0.8), (-0.03, 0.0, 1.6)], [0.17, 0.11, 0.07], 7), BARK)
-    m += skin(limb([(0.03, 0, 0.9), (0.4, 0.1, 1.35)], [0.05, 0.03], 5) + limb([(0.0, 0, 1.1), (-0.35, -0.15, 1.5)], [0.05, 0.03], 5), BARK)
-    for x, y, z, r in ((0, 0, 2.0, 0.62), (0.45, 0.12, 1.65, 0.42), (-0.42, -0.16, 1.75, 0.42), (0.05, 0.42, 1.75, 0.40), (0.0, -0.42, 1.6, 0.36)):
-        m += skin(move(ball(r, r, r * 0.82, 9, 6), x, y, z + rnd.uniform(-0.08, 0.08)), LEAF, 2)
-    for _ in range(8):
-        a = rnd.uniform(0, TAU)
-        m += skin(move(ball(0.06, seg=5, rings=3), 0.66 * math.cos(a), 0.66 * math.sin(a), rnd.uniform(1.35, 2.0)), PETAL)
-    return m
-
-
-def windmill():
-    m = skin(lathe([(0.55, 0), (0.42, 1.1), (0.34, 1.9), (0.0, 1.92)], 8, True), BELLY, 2)
-    m += skin(move(lathe([(0.46, 0), (0.40, 0.08), (0.0, 0.62)], 8, True), z=1.88), CLOTH)
-    m += skin(move(block(0.26, 0.06, 0.46, 0.02), 0, -0.52, 0), WOOD) + skin(move(ball(0.09, 0.03, 0.09, 6, 4), 0, -0.41, 1.15), DARK)
-    return m + skin(limb([(0, -0.2, 1.72), (0, -0.62, 1.72)], [0.05, 0.05], 6), WOOD)
-
-
-def sails():
-    """The windmill's sails: a quarter turn over sixteen frames, which loops."""
-    one = skin(limb([(0, 0, 0), (0, 0, 1.25)], [0.030, 0.020], 5), WOOD) + skin(sheet([(0.03, 0, 0.25), (0.33, 0.05, 0.25), (0.33, 0.05, 1.2), (0.03, 0, 1.2)]), BELLY)
-    four = sum((turn(one, "y", 90 * i) for i in range(4)), []) + skin(ball(0.09, seg=7, rings=4), GOLD)
-    return [turn(four, "y", 90 * f / 16) for f in range(16)]
 
 
 def butterfly():
@@ -442,10 +390,6 @@ def satellite():
     panel = skin(sheet([(0.32, -0.26, 0), (1.35, -0.26, 0), (1.35, 0.26, 0), (0.32, 0.26, 0)]), LEAF, 2)
     return m + mirrored(panel + skin(limb([(0.18, 0, 0), (1.35, 0, 0)], [0.02, 0.02], 4), METAL)) \
         + skin(move(ball(0.05, seg=6, rings=4), 0, 0.2, 0.22), ENERGY)
-
-
-def asteroid(seed=3):
-    return skin(rough(0.8, seed, 0.75, 9, 6), ROCK, 2)
 
 
 def module():

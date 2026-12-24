@@ -96,6 +96,9 @@ void beginPass(Frame &f, Pass pass);
 void objects(Frame &f, ThemeObjectType look, const Instance *inst, unsigned n = 1,
              const FieldVertex (*quads)[4] = nullptr);
 
+/* Whether a look is a model: its first record is one. */
+bool isModel(const Frame &f, ThemeObjectType look);
+
 /* A look's field records over a prebuilt vertex buffer of LitVertex
  * triangles (the level's floor and walls). */
 void fieldBuffer(Frame &f, ThemeObjectType look, const VertexBuffer *vb, unsigned vertices);

@@ -626,7 +626,11 @@ void ThemeParser::objectKeyword(ThemeObjectTypeSlot *slot, bool inEnvironment,
             return;
         }
     }
-    if (is(tok[0], "fog")) {
+    if (is(tok[0], "ambient")) {
+        char *end;
+        if (inEnvironment && ntok > 1)
+            d3d->SetAmbientLight((uint32_t)strtol(tok[1], &end, 16));
+    } else if (is(tok[0], "fog")) {
         fog(inEnvironment);
     } else if (is(tok[0], "sky")) {
         sky(inEnvironment);
@@ -804,6 +808,7 @@ bool ThemeAssetBlock::themeLoad(RenderDevice *d3d, TextureManager *textures,
         FogState fog = d3d->fog();
         fog.enable = false;
         d3d->SetFog(fog);
+        d3d->SetAmbientLight(0x404040);   // unless the theme sets its own
     }
 
     sysdev::TextFile file(path);

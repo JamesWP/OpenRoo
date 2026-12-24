@@ -13,8 +13,10 @@ the content is.  The layouts are the game's own loaders':
     PAR   src/fx/particles.cpp        a serialised FaceParticleSystem
     LEO   src/level/extraobjects.cpp  text: one ';'-terminated object a line
 """
+import array
 import math
 import struct
+import sys
 
 
 # ─── Images ──────────────────────────────────────────────────────────────────
@@ -94,8 +96,14 @@ def mdl(frames):
         lo = [min(v[0][k] for v in verts) for k in range(3)]
         hi = [max(v[0][k] for v in verts) for k in range(3)]
         out += struct.pack("<6f", *lo, *hi)
+        flat = array.array("f")
         for pos, normal, uv in verts:
-            out += struct.pack("<10f", *pos, *normal, *uv, *uv)
+            flat.extend(pos)
+            flat.extend(normal)
+            flat.extend(uv + uv)
+        if sys.byteorder != "little":
+            flat.byteswap()
+        out += flat.tobytes()
     return bytes(out)
 
 

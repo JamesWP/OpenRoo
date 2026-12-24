@@ -36,7 +36,7 @@ def write(w):
     def look(texture, *state):
         """One pass: a texture and its state."""
         alpha = " alpha" if BLEND[0] in state else ""
-        out = ["\t\tTexture %s%s.tga%s" % (tex, texture, alpha)]
+        out = ["\t\tTexture %s%s.tga%s" % ("textures\\" if "\\" in texture else tex, texture, alpha)]
         return out + ["\t\t{", *("\t\t\t" + s for s in state), "\t\t}"] if state else out
 
     def record(head, looks, extra=()):
@@ -66,16 +66,16 @@ def write(w):
         halo = billboard(0.42, look("halo", *ADD), extra=("Position 0 0.34 0", "Oscillate 0.06 0.003 random"))
         return model(name, look("atlas"), *([env()] if shine else []), extra=floating + ("Specular",)) + halo
 
-    def foe(name, clock=False):
-        return model(name, ani=name, clock=clock, extra=("Specular",))
-    catcher, thrower = foe("catcher"), foe("thrower", clock=w == ORBIT)
+    def foe(name):
+        return model(name, look(name), ani=name, extra=("Specular",))
+    catcher, thrower = foe("catcher"), foe("thrower")
     if w == ORBIT:
         thrower += particles("thruster", extra=("Position 0 0.15 0",), follow="movable1")
 
     # The player: the body, what the world has it wear, its folded glider
     # while it carries one; dead, a pale ghost of itself.
     alive, dead = "Condition Alive", "Condition Dead"
-    player = model("roo", look("atlas", alive), look("ghost", *ADD, dead), ani="roo") \
+    player = model("roo", look("roo\\roo", alive), look("ghost", *ADD, dead), ani="roo") \
         + model("hat", look("atlas", alive), ani="hat") \
         + model("pack", look("atlas", "Condition Paraglide"), ani="pack")
     if w == ORBIT:
@@ -85,9 +85,9 @@ def write(w):
     objects = {
         "John": player,
         "Catcher": catcher,
-        "CatcherFX": model("catcher", extra=explode) + particles("burst"),
+        "CatcherFX": model("catcher", look("catcher"), extra=explode) + particles("burst"),
         "Thrower": thrower,
-        "ThrowerFX": model("thrower", extra=explode) + particles("burst"),
+        "ThrowerFX": model("thrower", look("thrower"), extra=explode) + particles("burst"),
         "Plate": plate,
         "Side": field(look("side", *BLEND, "TextureAdress Wrap")),
         "Exit": field(look("exit"), look("rays", *ADD, "Turn 0.0012", "Condition Active"))
@@ -104,7 +104,7 @@ def write(w):
         "Slide": model("chute", look("chevrons", "TextureAdress Wrap", "Scroll 0 -0.0012")) + model("chute_frame"),
         "Ice": field(look("ice"), look("glint", *ADD, "TextureAdress Wrap", "Flash 1 0.00025 3")),
         "Switch": field(look("switch"), look("switch_glow", *ADD, "Pulse 0.004 0")),
-        "Bridge": field(look("bridge", *BLEND, "TextureAdress Wrap"), extra=() if w.name == "Meadow" else ("NoZWrite",)),
+        "Bridge": model("bridge", look("bridge"), ani="bridge"),
         "Stair": model("stair"),
         "Elevator": model("lift", extra=("Specular",)),
         "Platform": model("platform", ani="platform", extra=("Specular",)),
@@ -139,6 +139,7 @@ def write(w):
                        ("Slowdwon", "bonus_slow"), ("Speed", "bonus_speed")):
         lines.append("\t%s\t%s%s.tga alpha" % (slot, tex, name))
     lines += ["\t%sTextColors\t%06X\t%06X" % ((key,) + w.text) for key in COLOUR_KEYS]
+    lines.append("\tAmbient\t%06X" % w.ambient)
     if w.fog:
         lines.append("\tFog linear %g %g %06X" % w.fog)
     lines += ["\tSky\t%ssky\\sky" % tex, "\tSideHeight\t1.0"]

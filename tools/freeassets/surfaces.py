@@ -162,6 +162,15 @@ def tiles(w):
     out["switch"] = _inset(w, _colouring(0x3a3e46, 0x70767e, n, 0xff4038),
                            P.field(SIZE, lambda u, v: P.step(0.31, 0.27, polar(u, v)[0]) + 0.6 * P.step(0.18, 0.21, polar(u, v)[0])),
                            1.2, glowing=lambda u, v: P.step(0.20, 0.17, polar(u, v)[0]))
+    if w.name == "Meadow":                          # a daisy, its heart the button
+        petals = lambda u, v: polar(u, v)[0] - 0.25 - 0.055 * math.cos(polar(u, v)[1] * 12)
+
+        def fill(x, y):
+            petal = petals((x + 0.5) / SIZE, (y + 0.5) / SIZE) < 0
+            return P.mix((250, 248, 236), (214, 206, 190), n[y][x]) if petal else P.mix((52, 92, 34), (96, 140, 52), n[y][x])
+        fill.lit = P.rgb(0xffc020)
+        out["switch"] = _inset(w, fill, P.field(SIZE, lambda u, v: P.step(0.02, -0.03, petals(u, v)) * (0.7 + 0.3 * math.cos(polar(u, v)[1] * 12)) + 0.8 * P.step(0.15, 0.10, polar(u, v)[0])),
+                               1.2, glowing=lambda u, v: P.step(0.145, 0.125, polar(u, v)[0]))
     return out
 
 
@@ -182,30 +191,6 @@ def chevrons(colour, dark):
         k = P.step(0.30, 0.22, abs(((v + abs(u - 0.5) * 0.7) % 1.0) - 0.5) * 2)
         s = 0.75 + 0.5 * abs(u - 0.5)
         return tuple(c * s for c in P.mix(P.rgb(dark), P.rgb(colour), 0.15 + k))
-    return P.tga(P.picture(64, px))
-
-
-def bridge(w):
-    """The deck, blended: planks, or a sheet of light.  It repeats along v."""
-    if w.name == "Meadow":
-        n = P.fbm(64, 3, 4, 61, 16)
-
-        def px(x, y):
-            u, v = (x + 0.5) / 64, (y + 0.5) / 64
-            gap = P.step(0.02, 0.09, min(v * 8 % 1, 1 - v * 8 % 1))
-            rope = 0.05 < min(u, 1 - u) < 0.11
-            c = P.mix(P.rgb(0x5a3a1c), P.rgb(0xc89458), n[y][x] * 1.5 - 0.2 + 0.15 * (int(v * 8) % 2))
-            return (P.rgb(0xe8d8a0) if rope else tuple(k * (0.4 + 0.6 * gap) for k in c)) + (255 if gap > 0.25 or rope else 0,)
-        return P.tga(P.picture(64, px))
-    g, e = P.rgb(w.glow), P.rgb(w.energy)
-
-    def px(x, y):
-        u, v = (x + 0.5) / 64, (y + 0.5) / 64
-        rim = P.step(0.10, 0.02, min(u, 1 - u))
-        band = (0.5 + 0.5 * math.cos(TAU * v * 2)) ** 3
-        hexes = 0.25 * P.step(0.1, 0.0, min((u * 6 + v * 6) % 1, (u * 6 - v * 6) % 1))
-        c = P.mix(P.mix(e, g, band), (255, 255, 255), 0.7 * rim)
-        return c + (255 * min(1.0, 0.45 + 0.35 * band + hexes + rim),)
     return P.tga(P.picture(64, px))
 
 

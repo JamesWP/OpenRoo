@@ -14,7 +14,7 @@
  * token; the only value the loader recognises is "r", which sets the reverse
  * flag and plays the range backwards.
  *
- * THE TABLE.  24 slots, one per keyword.  It is never allocated on its own: it
+ * THE TABLE.  A slot per keyword.  It is never allocated on its own: it
  * is embedded in the two objects that animate: the type-0x00 scene object,
  * loaded by BuildSceneObjectList, and ThemeLevelObject (theme.h), loaded by
  * ThemeFileLoader.
@@ -29,6 +29,10 @@
 #include <stddef.h>
  
 
+
+/* THE FREE ASSETS' ADDITIONS.  The flag "c" and the keyword "stand", which an
+ * entity doing nothing plays; no shipped .ani has either.  Without a stand
+ * clip such an entity shows frame 0. */
 
 /* One keyword's entry.  Named from the .ani header comment quoted above. */
 class AnimSlot {
@@ -45,6 +49,12 @@ public:
      * content. */
     static int frameAtPhase(const AnimSlot *slot, float phase);
 
+    /* The frame for an entity's animation: by its phase, or for a slot
+     * flagged "c" on the clock, whatever the phase.  The game holds the
+     * phase still while an entity falls, springs or is stuck, so a clip for
+     * those moves only with the flag. */
+    static int frameFor(const AnimSlot *slot, float phase, double timeMs);
+
     int firstFrame() const { return firstFrame_; }
     int numFrames() const { return numFrames_; }
     int fps() const { return fps_; }
@@ -56,10 +66,11 @@ private:
     int numFrames_{};    /* frames in it; 0 means "no animation"     */
     int fps_{};          /* playback rate, frames per second         */
     int reverse_{};      /* the "r" flag: play the range backwards   */
+    int clock_{};        /* the "c" flag: loop on the clock          */
      
 };
 
-/* The 24 slots, in ADDRESS order.  The loader's compare chain visits four of
+/* The slots, in ADDRESS order.  The loader's compare chain visits four of
  * them out of sequence (ice, jump, fall, glue, ghost); that is a property of
  * the keyword search, not of the table, and it lives in ani.cpp.
  *
@@ -106,7 +117,8 @@ private:
     AnimSlot stairFieldUp_;     
     AnimSlot stairFieldDown_;  
     AnimSlot turnLeft_;       
-    AnimSlot turnRight_;     
+    AnimSlot turnRight_;
+    AnimSlot stand_;            /* code 0: nothing playing */     
      
 };
 
