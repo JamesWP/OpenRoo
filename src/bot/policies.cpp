@@ -3,6 +3,7 @@
 #include "executive.h"
 #include "explore.h"
 #include "motor.h"
+#include "replaymoves.h"
 
 namespace bot {
 
@@ -87,6 +88,12 @@ std::unique_ptr<Policy> makePolicy(const std::string &name)
         if (path.empty())
             return nullptr;
         return std::make_unique<Path>(std::move(path));
+    }
+    if (name.compare(0, 6, "moves:") == 0) {
+        auto moves = std::make_unique<ReplayMoves>(name.substr(6));
+        if (!moves->ok())
+            return nullptr;
+        return moves;
     }
     if (name == "idle")
         return std::make_unique<Idle>();

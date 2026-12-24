@@ -103,6 +103,18 @@ static inline unsigned ftol32(double v)
     return (unsigned)(long long)v;
 }
 
+/* Whether a step on the way the entity last went is into a wall or an unspent
+ * bombable block. */
+bool MovableEntity::blockAhead(const LevelMap &map) const
+{
+    static const int du[5] = {0, 0, 1, 0, -1}, dv[5] = {0, -1, 0, 1, 0};
+    if (lastMoveDir_ < 1 || lastMoveDir_ > 4)
+        return false;
+    const Tile *t = map.tile((int)cellU_ + du[lastMoveDir_], (int)cellV_ + dv[lastMoveDir_]);
+    const signed char kind = (signed char)t->objectMarker();
+    return kind == TILE_IMPASSABLE || (kind == TILE_BOMBABLE && t->busy() == 0);
+}
+
 unsigned int MovableEntity::updateMovement(LevelMap &map, PlayEvents &events)
 {
     if (moveDir_ == 0 && ((signed char)moveState_) == 0)
@@ -313,8 +325,10 @@ unsigned int MovableEntity::updateMovement(LevelMap &map, PlayEvents &events)
                 }
             }
 
-            // Ice tile.
-            if ((signed char)CUR->objectMarker() == TILE_ICE) {
+            // Ice tile: carried on the way it went, whatever is pressed, until
+            // something solid is in the way.
+            const bool stopped = ((signed char)kind_) == 4 && blockAhead(map);
+            if ((signed char)CUR->objectMarker() == TILE_ICE && !stopped) {
                 if (iceDir_ == 0) {
                     pendingMove_ = lastMoveDir_;
                     turnKind_ = 0;
@@ -328,6 +342,8 @@ unsigned int MovableEntity::updateMovement(LevelMap &map, PlayEvents &events)
                 anim_ = 3;
                 iceDir_ = (unsigned)lastMoveDir_;
             } else {
+                if (iceDir_ != 0)
+                    events.soundStop(sound(Sfx::Ice));
                 iceDir_ = 0;
             }
         }
