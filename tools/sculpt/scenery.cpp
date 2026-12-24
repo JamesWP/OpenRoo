@@ -30,7 +30,7 @@ static std::function<float(V3)> clump(V3 at, V3 r) { return lumpy(ballField(at, 
 Sculpt oak()
 {
     Sculpt s;
-    s.name = "oak"; s.triangles = 1500; s.texture = 512; s.cell = .02f; s.hollow = .16f;
+    s.name = "oak"; s.triangles = 850; s.texture = 512; s.cell = .02f; s.hollow = .16f;
     s.bone("trunk", "", {0, 0, 0}, {.02f, 0, .9f});
     s.bone("crown", "trunk", {.03f, 0, 1.0f}, {0, 0, 2.1f});
     s.loft("trunk", {{{0, 0, -.08f}, .20f, .19f}, {{.0f, 0, .12f}, .125f, .12f}, {{.05f, .02f, .55f}, .095f, .095f}, {{.02f, .0f, 1.05f}, .10f, .10f}, {{0, 0, 1.4f}, .08f, .08f}}, 0, 0x6e4c30, "trunk crown", {0, 1, 0});
@@ -54,7 +54,7 @@ Sculpt oak()
 Sculpt fir()
 {
     Sculpt s;
-    s.name = "fir"; s.triangles = 1500; s.texture = 512; s.cell = .02f; s.hollow = .14f;
+    s.name = "fir"; s.triangles = 850; s.texture = 512; s.cell = .02f; s.hollow = .14f;
     s.bone("trunk", "", {0, 0, 0}, {0, 0, .6f});
     s.bone("crown", "trunk", {0, 0, .7f}, {0, 0, 2.6f});
     s.loft("trunk", {{{0, 0, -.08f}, .15f, .15f}, {{0, 0, .15f}, .09f, .09f}, {{0, 0, .8f}, .07f, .07f}}, 0, 0x6e4c30, "trunk", {0, 1, 0});
@@ -80,7 +80,7 @@ Sculpt fir()
 Sculpt bush()
 {
     Sculpt s;
-    s.name = "bush"; s.triangles = 900; s.texture = 512; s.cell = .012f; s.hollow = .09f;
+    s.name = "bush"; s.triangles = 600; s.texture = 512; s.cell = .012f; s.hollow = .09f;
     s.bone("bush", "", {0, 0, 0}, {0, 0, .6f});
     const float cl[7][4] = {{0, 0, .40f, .30f}, {.20f, .14f, .24f, .24f}, {-.21f, .12f, .26f, .24f}, {.17f, -.18f, .23f, .23f}, {-.17f, -.19f, .22f, .22f}, {.02f, .24f, .30f, .20f}, {.0f, -.25f, .30f, .18f}};
     for (auto &c : cl) s.add("leaves", lumpy(ballField({c[0], c[1], c[2]}, {c[3], c[3], c[3] * .95f}), .075f, .030f, 2), .03f, 0x4c9434, "bush");
@@ -108,7 +108,7 @@ Sculpt bush()
 Sculpt windmill()
 {
     Sculpt s;
-    s.name = "windmill"; s.triangles = 2600; s.texture = 1024; s.cell = .016f; s.hollow = .12f;
+    s.name = "windmill"; s.triangles = 1500; s.texture = 1024; s.cell = .016f; s.hollow = .12f;
     const float SY = -.60f, SZ = 1.96f, tilt = .0f;
     (void)tilt;
     s.bone("tower", "", {0, 0, 0}, {0, 0, 1.6f});
@@ -178,7 +178,7 @@ Sculpt windmill()
 static Sculpt floating(const char *name, unsigned top, unsigned top2, unsigned stone, unsigned stone2)
 {
     Sculpt s;
-    s.name = name; s.triangles = 900; s.texture = 512; s.cell = .025f; s.hollow = .2f;
+    s.name = name; s.triangles = 600; s.texture = 512; s.cell = .025f; s.hollow = .2f;
     s.bone("rock", "", {0, 0, 0}, {0, 0, .1f});
     s.add("rock", [](V3 p) {
         // Hung points under a table top.
@@ -205,7 +205,7 @@ Sculpt crag() { return floating("crag", 0x7a7088, 0x5a5268, 0x5c5468, 0x2e2838);
 Sculpt mushrooms()
 {
     Sculpt s;
-    s.name = "mushrooms"; s.triangles = 1300; s.texture = 512; s.cell = .015f; s.hollow = .1f;
+    s.name = "mushrooms"; s.triangles = 800; s.texture = 512; s.cell = .015f; s.hollow = .1f;
     s.bone("root", "", {0, 0, 0}, {0, 0, .3f});
     struct M { V3 at; float h, r, lean; };
     const M all[5] = {{{0, 0, 0}, 1.25f, .50f, .10f}, {{.42f, .22f, 0}, .78f, .32f, -.10f}, {{-.40f, .16f, 0}, .62f, .27f, -.12f}, {{.22f, -.40f, 0}, .46f, .21f, .06f}, {{-.24f, -.34f, 0}, .30f, .15f, -.05f}};
@@ -241,7 +241,7 @@ Sculpt mushrooms()
 Sculpt asteroid()
 {
     Sculpt s;
-    s.name = "asteroid"; s.triangles = 900; s.texture = 512; s.cell = .025f; s.hollow = .14f;
+    s.name = "asteroid"; s.triangles = 600; s.texture = 512; s.cell = .025f; s.hollow = .14f;
     s.bone("rock", "", {0, 0, 0}, {0, 0, .3f});
     s.add("rock", lumpy(ballField({0, 0, .25f}, {.92f, .70f, .62f}, {0, 12, 20}), .55f, .17f, 3), 0, 0x6a6058, "rock");
     std::vector<V3> pits;

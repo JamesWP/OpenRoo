@@ -539,7 +539,7 @@ static void addEyes(const Sculpt &s, std::vector<Extra> &out, std::vector<V3> &p
             };
             int ball = boneOf(eye.bone + (boneOf(eye.bone + "L") ? side > 0 ? "L" : "R" : ""));
             int lid = boneOf(eye.lid + (side > 0 ? "L" : "R"));
-            const int R = 4, N = 12;
+            const int R = 3, N = 8;
             auto pt = [&](int i, int j) {
                 float th = 1.75f * i / R, ph = 6.2831853f * j / N;
                 V3 d = fwd * std::cos(th) + (right * std::cos(ph) + up * std::sin(ph)) * std::sin(th);
@@ -548,7 +548,7 @@ static void addEyes(const Sculpt &s, std::vector<Extra> &out, std::vector<V3> &p
                 return Extra{place(d, eye.r), dir(d), uv, ball};
             };
             for (int i = 0; i < R; i++) for (int j = 0; j < N; j++) quad(pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1));
-            const int A = 4, B = 6;
+            const int A = 3, B = 4;
             auto lp = [&](int i, int j) {                 // i from the back over the top to the edge, j across
                 float th = mixf(150, eye.open, (float)i / A) * .0174533f, ph = mixf(-1.35f, 1.35f, (float)j / B);
                 V3 d = (fwd * std::cos(th) + up * std::sin(th)) * std::cos(ph) + right * std::sin(ph);

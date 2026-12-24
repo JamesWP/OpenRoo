@@ -7,7 +7,7 @@ Sculpt roo()
 {
     Sculpt s;
     s.name = "roo";
-    s.triangles = 1900;
+    s.triangles = 900;
     s.texture = 1024;
 
     s.bone("hips", "", {0, .085f, .27f}, {0, .05f, .36f});

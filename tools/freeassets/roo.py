@@ -207,12 +207,12 @@ def ghost(t):
 
 
 # Those the game holds at one phase run on the clock ("c", src/gfx/ani.h).
-CLIPS = [("STAND", 24, 9, stand, "c"), ("WALK_FORWARD", 14, 60, hop), ("WALK_BACKWARD", 12, 60, back)] \
-    + [(s, 14, 60, hop_up) for s in ("FIELD_STAIR_UP", "STAIR_STAIR_UP", "STAIR_FIELD_UP")] \
-    + [(s, 14, 60, hop_down) for s in ("FIELD_STAIR_DOWN", "STAIR_STAIR_DOWN", "STAIR_FIELD_DOWN")] + [
-    ("TURN_LEFT", 8, 60, _spin(1)), ("TURN_RIGHT", 8, 60, _spin(-1)),
-    ("IDLE1", 48, 8, idle, "c"), ("JUMP", 6, 14, leap, "c"), ("FALL", 10, 16, fall, "c"), ("GLUE", 14, 12, glue, "c"),
-    ("ICE", 10, 14, ice, "c"), ("SLIDE", 8, 14, slide, "c"), ("PARAGLIDE", 12, 9, glide, "c"), ("GHOST", 12, 8, ghost, "c")]
+CLIPS = [("STAND", 18, 7, stand, "c"), ("WALK_FORWARD", 12, 60, hop), ("WALK_BACKWARD", 9, 60, back)] \
+    + [(s, 11, 60, hop_up) for s in ("FIELD_STAIR_UP", "STAIR_STAIR_UP", "STAIR_FIELD_UP")] \
+    + [(s, 11, 60, hop_down) for s in ("FIELD_STAIR_DOWN", "STAIR_STAIR_DOWN", "STAIR_FIELD_DOWN")] + [
+    ("TURN_LEFT", 6, 60, _spin(1)), ("TURN_RIGHT", 6, 60, _spin(-1)),
+    ("IDLE1", 36, 6, idle, "c"), ("JUMP", 6, 14, leap, "c"), ("FALL", 8, 13, fall, "c"), ("GLUE", 11, 10, glue, "c"),
+    ("ICE", 8, 11, ice, "c"), ("SLIDE", 8, 14, slide, "c"), ("PARAGLIDE", 9, 7, glide, "c"), ("GHOST", 8, 6, ghost, "c")]
 
 
 def worn(mesh, bone="head"):
