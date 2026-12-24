@@ -44,7 +44,8 @@ layout(std140) uniform Draw {
     vec4 uMatSpecular;  // .w: power
     vec4 uMatEmissive;
     vec4 uUV;           // scaleU, scaleV, offsetU, offsetV
-    vec4 uFlags;        // screen, lit, specular, texture mode (0 none, 1 rgb, 2 rgba)
+    vec4 uFlags;        // screen, lit, specular, texture mode (0 none, 1 rgb, 2 rgba,
+                        // 3 rgba, and what is clear leaves no depth)
 };
 )GLSL";
 
@@ -126,6 +127,8 @@ void main()
         c.rgb *= t.rgb;
         if (uFlags.w > 1.5)
             c.a = t.a;
+        if (uFlags.w > 2.5 && c.a < 0.06)
+            discard;
     }
     c.rgb += vSpecular;
 

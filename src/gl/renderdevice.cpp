@@ -398,6 +398,11 @@ static void upload_draw(GLRenderDevice::Native *n, const PipelineState &st,
     // colour.
     const GLTexture *tex = static_cast<const GLTexture *>(st.bound[0]);
     b.flags[3] = tex ? (tex->alpha ? 2.0f : 1.0f) : 0.0f;
+    // Straight alpha that writes depth: its clear pixels would hide whatever
+    // is drawn behind them later.
+    if (tex && tex->alpha && st.depth.write && st.blend.enable &&
+        st.blend.src == BlendFactor::SrcAlpha && st.blend.dst == BlendFactor::InvSrcAlpha)
+        b.flags[3] = 3.0f;
 
     if (n->lastDrawValid && memcmp(&b, &n->lastDraw, sizeof(b)) == 0)
         return;

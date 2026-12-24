@@ -51,6 +51,8 @@ struct BlendState {
     /* Straight alpha: what text, the HUD and the menus draw with. */
     static BlendState alpha() { return on(BlendFactor::SrcAlpha, BlendFactor::InvSrcAlpha); }
     static BlendState additive() { return on(BlendFactor::One, BlendFactor::One); }
+    /* Whether it only ever adds light to what is there. */
+    bool adds() const { return enable && dst == BlendFactor::One; }
 };
 
 /* Depth test and write.  Both default on. */

@@ -145,15 +145,20 @@ static void cam_diag(const Renderer *renderer, const float *cam)
 }
 
   void  
-Scene_DrawSceneObjects(Renderer *renderer, RenderDevice *dev, float *cam, double t)
+Scene_DrawSceneObjects(Renderer *renderer, RenderDevice *dev, float *cam, double t, bool blended)
 {
-    cam_diag(renderer, cam);
+    if (!blended)
+        cam_diag(renderer, cam);
     for (size_t oi = 0; oi < renderer->scene.objects().size(); ++oi) {
         const SceneObject *o = renderer->scene.objects()[oi];
         if (o == NULL)
             continue;
 
-        dev->SetBlend(blendFromTheme(o->srcBlend, o->destBlend));
+        const BlendState blend = blendFromTheme(o->srcBlend, o->destBlend);
+        if (blend.enable != blended)
+            continue;
+        dev->SetBlend(blend);
+        dev->SetDepth(DepthState{ true, !blend.adds() });
 
         const AddressMode ta = addressFromTheme(o->textureAddress);
         dev->SetSamplerAddress(0, ta, ta);
