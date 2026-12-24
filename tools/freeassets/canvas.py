@@ -7,45 +7,64 @@ coordinates are pixel centres, (0.5, 0.5) the top-left pixel's.
 import math
 
 from . import formats as F
-from .font5x7 import glyph
+from . import lettering
 
 
 class Canvas:
-    def __init__(self, width, height):
-        self.w, self.h = width, height
-        self.px = [[(0.0, 0.0, 0.0, 0.0)] * width for _ in range(height)]
+    """width x height units, each fine x fine pixels."""
+    def __init__(self, width, height, fine=1):
+        self.k = fine
+        self.w, self.h = width * fine, height * fine
+        self.px = [[(0.0, 0.0, 0.0, 0.0)] * self.w for _ in range(self.h)]
 
-    def fill(self, shape, colour, alpha=1.0, box=None):
-        """Paints colour (0xRRGGBB) over shape.  box (x0, y0, x1, y1) limits
-        the pixels visited; the whole canvas by default."""
-        r, g, b = ((colour >> 16) & 255) / 255, ((colour >> 8) & 255) / 255, (colour & 255) / 255
+    def _over(self, x, y, r, g, b, a):
+        pr, pg, pb, pa = self.px[y][x]
+        oa = a + pa * (1 - a)
+        self.px[y][x] = ((r * a + pr * pa * (1 - a)) / oa, (g * a + pg * pa * (1 - a)) / oa,
+                         (b * a + pb * pa * (1 - a)) / oa, oa)
+
+    def fill(self, shape, colour, alpha=1.0, box=None, soft=0.0):
+        """Paints over shape.  colour is 0xRRGGBB, or a function (x, y,
+        distance) giving 0..255 channels and, if there are four, an alpha.
+        box (x0, y0, x1, y1) limits the pixels visited; the whole canvas by
+        default.  soft spreads the edge outward by that much, for a glow."""
+        flat = None if callable(colour) else tuple(((colour >> s) & 255) / 255 for s in (16, 8, 0))
+        k = self.k
         x0, y0, x1, y1 = box or (0, 0, self.w, self.h)
-        for y in range(max(0, int(y0)), min(self.h, int(math.ceil(y1)))):
-            row = self.px[y]
-            for x in range(max(0, int(x0)), min(self.w, int(math.ceil(x1)))):
-                a = max(0.0, min(1.0, 0.5 - shape(x + 0.5, y + 0.5))) * alpha
+        for y in range(max(0, int(y0 * k)), min(self.h, int(math.ceil(y1 * k)))):
+            for x in range(max(0, int(x0 * k)), min(self.w, int(math.ceil(x1 * k)))):
+                u, v = (x + 0.5) / k, (y + 0.5) / k
+                d = shape(u, v)
+                a = max(0.0, 1 - max(0.0, d) / soft) ** 2 if soft else max(0.0, min(1.0, 0.5 - d * k))
+                a *= alpha
                 if a <= 0:
                     continue
-                pr, pg, pb, pa = row[x]
-                oa = a + pa * (1 - a)
-                row[x] = ((r * a + pr * pa * (1 - a)) / oa, (g * a + pg * pa * (1 - a)) / oa,
-                          (b * a + pb * pa * (1 - a)) / oa, oa)
+                if flat:
+                    self._over(x, y, *flat, a)
+                else:
+                    c = colour(u, v, d)
+                    self._over(x, y, c[0] / 255, c[1] / 255, c[2] / 255, a * (c[3] if len(c) > 3 else 1.0))
 
     def text(self, s, cx, cy, scale, colour, outline=None):
-        """s centred on (cx, cy) in the 5x7 font, each font pixel scale
-        pixels; outline draws a one-font-pixel border in that colour first."""
+        """s centred on (cx, cy), each glyph pixel scale units; outline is the
+        colour of an edge round it."""
         width = len(s) * 6 * scale - scale
         left, top = cx - width / 2, cy - 7 * scale / 2
-        cells = []
-        for i, ch in enumerate(s):
-            for gy, bits in enumerate(glyph(ch) or ()):
-                for gx in range(5):
-                    if bits & (0x10 >> gx):
-                        cells.append((left + (i * 6 + gx) * scale, top + gy * scale))
-        for col, grow in ((outline, scale * 0.6), (colour, 0)) if outline is not None else ((colour, 0),):
-            for x, y in cells:
-                self.fill(rect(x - grow, y - grow, x + scale + grow, y + scale + grow, grow * 0.8), col,
-                          box=(x - grow - 1, y - grow - 1, x + scale + grow + 1, y + scale + grow + 1))
+        shape = lettering.line(s, left, top, scale)
+        box = (left - 2 * scale, top - 2 * scale, left + width + 2 * scale, top + 10 * scale)
+        if outline is not None:
+            self.fill(lambda x, y: shape(x, y) - 0.6 * scale, outline, 0.85, box=box)
+        self.fill(shape, colour, box=box)
+
+    def paste(self, pic, cx, cy):
+        """A square picture (render.py), its pixels this canvas's, centred."""
+        n = len(pic)
+        x0, y0 = int(cx * self.k - n / 2), int(cy * self.k - n / 2)
+        for y in range(max(0, -y0), min(n, self.h - y0)):
+            for x in range(max(0, -x0), min(n, self.w - x0)):
+                r, g, b, a = pic[y][x]
+                if a > 0:
+                    self._over(x0 + x, y0 + y, r / 255, g / 255, b / 255, a)
 
     def tga(self):
         return F.tga(self.w, self.h, [[(int(r * 255 + .5), int(g * 255 + .5), int(b * 255 + .5),

@@ -19,11 +19,9 @@
  *   3. A trailing entry with no ';' is discarded.
  *   4. A failed open returns 0 with both counters already zeroed.
  *   5. The path is formatted unbounded into a stack buffer.
- *   6. A textured billboard bumps the object count twice, so its spline
- *      lands in the next record.
- *   7. destBlend is not written when srcBlend is 0.
- *   8. The spline point count is unbounded.
- *   9. atof, atoi and strcpy are handed a missing (NULL) word where the
+ *   6. destBlend is not written when srcBlend is 0.
+ *   7. The spline point count is unbounded.
+ *   8. atof, atoi and strcpy are handed a missing (NULL) word where the
  *      game does, and Sound and Particle build "<game dir>\(null)" from a
  *      missing name. */
 
@@ -47,9 +45,8 @@
 static char s_entry[0x10000];  // the 16-bit index's full range
 
 /* KAROO_LEO_RECDUMP=<path> appends every record built, field by field, with an
- * FNV-1a hash of each, records 0..objectCount inclusive (the one past the end
- * is where a textured billboard's spline lands).  Every byte outside the path
- * strings is hashed raw, stale bytes included: the load order is
+ * FNV-1a hash of each, records 0..objectCount inclusive.  Every byte outside
+ * the path strings is hashed raw, stale bytes included: the load order is
  * deterministic, so a byte written differently is caught.  Paths are hashed
  * without the game directory, so the dump is the same in every checkout.
  * It is a hand-diffable record of the parse. */
@@ -490,7 +487,6 @@ void ExtraObjects::parseBillboard()
                 strcpy(current()->textureFile, tex);
                 g_logger.logMessage(1, "LEO: Model-Texture-Filename:%s",
                                    current()->textureFile);
-                objectCount_++;  // PRESERVED: bumped again below; the spline lands in the next record
             }
         }
     }

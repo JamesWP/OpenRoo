@@ -95,20 +95,29 @@ runs: your config, saves, high scores and logs.
 ### Without a copy of Ka'roo
 
 ```bash
-python3 tools/gen_assets.py                       # fills game/ with generated placeholders
+python3 tools/gen_assets.py                       # fills game/ with generated content
 ```
 
-`tools/gen_assets.py` makes every file the game needs from nothing: flat
-colours, boxes, beeps, particle effects, a 5x7 font, and one theme, Basic,
-with ten small levels (`tools/freeassets/levels.py`, drawn as text, with a
-`.leo` block on each impassable cell), each introduced by an instruction
-script (`tools/freeassets/scripts.py`: a camera sweep, captions and a
-generated babble voice).  It writes under the
-names the original install used, so the game reads it unchanged.  It never
-deletes a `game/` it did not make; a `game/` that is a symlink (a worktree's)
-is replaced, link only, with `--force`.  The replay suite records the original
-data, so it does not pass on these; the bot plays them:
-`python3 tools/bot/backtest.py run`.
+`tools/gen_assets.py` makes every file the game needs from nothing, in under
+a minute: a small game of its own, with three worlds (Meadow, Cavern and
+Orbit) of eight levels each, which between them use nearly everything the
+original's levels do.  Nothing in it is copied or derived from the original's
+data; it is all Python, with no libraries, under `tools/freeassets/`:
+
+- `worlds.py`: what tells one world from another, its colours first of all.
+- `levels.py`: the maps, drawn as text.  `scripts.py`: the camera flights,
+  captions and babble that introduce them.
+- `props.py`, `creatures.py`, `materials.py`: the models, animations and
+  their skins.  `surfaces.py`: tiles, walls and skies.
+- `theme.py`, `scenery.py`: the `.thm` and `.leo` files that put it together.
+- `sounds.py`, `ui.py`: sound effects, and the HUD and menus.
+
+Remake just one kind of file with `--only levels` (or `models`, `textures`,
+`ui`, `sounds`).  Everything is written under the names the original install
+used, so the game reads it unchanged.  The tool never deletes a `game/` it did
+not make; a `game/` that is a symlink (a worktree's) is replaced, link only,
+with `--force`.  The replay suite records the original data, so it does not
+pass on these; the bot plays them: `python3 tools/bot/backtest.py run`.
 
 ## RG35XX Plus (muOS)
 
