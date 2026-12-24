@@ -33,22 +33,23 @@
 
 #define ANI_LOG_FIRST    6
 
-/* Keyword -> slot offset, in compare order, not offset order: after
+/* Keyword -> slot index, in compare order, not index order: after
  * "celebration" come "ice", "jump", "fall", "glue", "ghost".  A duplicate
  * keyword resolves to the first match. */
-static const struct { const char *key; unsigned off; } ANI_SLOTS[] = {
-    { "walk_forward",     0x000 }, { "walk_backward",    0x010 },
-    { "speed_forward",    0x020 }, { "speed_backward",   0x030 },
-    { "slow_forward",     0x040 }, { "slow_backward",    0x050 },
-    { "celebration",      0x060 }, { "ice",              0x0a0 },
-    { "jump",             0x070 }, { "fall",             0x0b0 },
-    { "glue",             0x080 }, { "ghost",            0x090 },
-    { "paraglide",        0x0c0 }, { "slide",            0x0d0 },
-    { "idle1",            0x0e0 }, { "idle2",            0x0f0 },
-    { "field_stair_up",   0x100 }, { "field_stair_down", 0x110 },
-    { "stair_stair_up",   0x120 }, { "stair_stair_down", 0x130 },
-    { "stair_field_up",   0x140 }, { "stair_field_down", 0x150 },
-    { "turn_left",        0x160 }, { "turn_right",       0x170 },
+static const struct { const char *key; unsigned index; } ANI_SLOTS[] = {
+    { "walk_forward", 0 }, { "walk_backward", 1 },
+    { "speed_forward", 2 }, { "speed_backward", 3 },
+    { "slow_forward", 4 }, { "slow_backward", 5 },
+    { "celebration", 6 }, { "ice", 10 },
+    { "jump", 7 }, { "fall", 11 },
+    { "glue", 8 }, { "ghost", 9 },
+    { "paraglide", 12 }, { "slide", 13 },
+    { "idle1", 14 }, { "idle2", 15 },
+    { "field_stair_up", 16 }, { "field_stair_down", 17 },
+    { "stair_stair_up", 18 }, { "stair_stair_down", 19 },
+    { "stair_field_up", 20 }, { "stair_field_down", 21 },
+    { "turn_left", 22 }, { "turn_right", 23 },
+    { "stand", 24 },
 };
 #define ANI_SLOT_COUNT (sizeof(ANI_SLOTS) / sizeof(ANI_SLOTS[0]))
 
@@ -91,7 +92,7 @@ int AnimTable::load(const char *path)
         std::transform(tok[0].begin(), tok[0].end(), tok[0].begin(), ani_lower);
         for (unsigned i = 0; i < ANI_SLOT_COUNT; i++) {
             if (tok[0] == ANI_SLOTS[i].key) {
-                slot = (AnimSlot *)(table + ANI_SLOTS[i].off);
+                slot = (AnimSlot *)table + ANI_SLOTS[i].index;
                 break;
             }
         }
@@ -106,6 +107,8 @@ int AnimTable::load(const char *path)
             std::transform(tok[4].begin(), tok[4].end(), tok[4].begin(), ani_lower);
             if (tok[4] == "r")
                 slot->reverse_ = 1;
+            else if (tok[4] == "c")
+                slot->clock_ = 1;
         }
     }
 
@@ -141,9 +144,8 @@ int AnimTable::load(const char *path)
  *
  * An animation code in, the address of that animation's slot out, or NULL for
  * "this code has no animation".  The argument is masked to a byte first, so
- * 0x114 is code 0x14, and every code outside the table -- including 0 --
- * returns NULL.  There is no NULL check on the table: the arms only compute an
- * address.
+ * 0x114 is code 0x14, and every code outside the table returns NULL.
+ * There is no NULL check on the table: the arms only compute an address.
  *
  * The four speed_/slow_ slots and celebration have no code, so nothing can
  * reach them through this function. */
@@ -169,7 +171,8 @@ AnimSlot *AnimTable::lookup(unsigned int code)
     case ANIM_STAIR_FIELD_DOWN: return &stairFieldDown_;
     case ANIM_TURN_LEFT:        return &turnLeft_;
     case ANIM_TURN_RIGHT:       return &turnRight_;
-    default:                    return NULL;  // code 0 included
+    case 0:                     return &stand_;
+    default:                    return NULL;
     }
 }
 
@@ -203,4 +206,11 @@ int AnimSlot::frameAtPhase(const AnimSlot *slot, float phase)
     if (slot->reverse_)
         return (int)(first - count * (double)phase);
     return (int)(count * (double)phase + first);
+}
+
+int AnimSlot::frameFor(const AnimSlot *slot, float phase, double timeMs)
+{
+    if (slot != NULL && slot->clock_)
+        return slot->firstFrame_ + frameOnClock(slot, timeMs);
+    return frameAtPhase(slot, phase);
 }
