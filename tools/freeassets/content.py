@@ -17,7 +17,8 @@ derived from the original game's data.
 import concurrent.futures
 import math
 
-from . import creatures, formats as F, lettering, levels, materials, paint as P, props, scripts, sounds, surfaces, theme, ui
+from . import creatures, formats as F, lettering, levels, materials, paint as P, props, rig, roo, scripts, sounds, surfaces, theme, ui
+from . import foes as foe_shapes
 from .lettering import distance
 from .worlds import CAVERN, MEADOW, ORBIT, WORLDS
 
@@ -102,8 +103,10 @@ def _under(kind, w, files, ext):
 
 def textures(w):
     t = dict(surfaces.tiles(w))
+    t.update({name: P.tga(rig.load(name).texture()) for name in
+              {"Meadow": ("oak", "fir", "bush", "windmill", "islet"), "Cavern": ("crag", "mushrooms"), "Orbit": ("asteroid",)}[w.name]})
     t.update({
-        "plate": surfaces.plate(w), "side": surfaces.side(w), "bridge": surfaces.bridge(w), "swirl": surfaces.swirl(),
+        "plate": surfaces.plate(w), "side": surfaces.side(w), "bridge": P.tga(rig.load(foe_shapes.BRIDGES[w.name][0]).texture()), "swirl": surfaces.swirl(),
         "chevrons": surfaces.chevrons(w.accent, w.earth2), "atlas": materials.atlas(w), "gem": surfaces.gem(w),
         "reflection": surfaces.reflection(w),
         "ghost": P.tga([[(70, 110, 150)] * 4] * 4),
@@ -136,18 +139,24 @@ def _animated(folder, shapes, clips):
 
 def player():
     """The player, the same in every world but for what it wears."""
-    return _animated("roo", {"roo": creatures.roo, "pack": creatures.backpack()}, creatures.ROO_CLIPS)
+    files = _animated("roo", {"roo": roo.shape, "pack": creatures.backpack()}, roo.CLIPS)
+    files["textures/roo/roo.tga"] = P.tga(roo.body().texture())
+    return files
 
 
 def costume(w):
     shapes = {"hat": creatures.HATS[w.name]()}
     if w == ORBIT:
         shapes["glass"] = creatures.space_glass()
-    return _animated(w.name.lower(), shapes, creatures.ROO_CLIPS)
+    return _animated(w.name.lower(), shapes, roo.CLIPS)
 
 
 def foes(w):
-    return _animated(w.name.lower(), dict(zip(("catcher", "thrower"), creatures.FOES[w.name])), creatures.foe_clips())
+    out = {}
+    for kind, name in zip(("catcher", "thrower"), creatures.FOES[w.name]):
+        out.update(_animated(w.name.lower(), {kind: foe_shapes.shape(name)}, foe_shapes.clips(name)))
+        out["textures/%s/%s.tga" % (w.name.lower(), kind)] = P.tga(rig.load(name).texture())
+    return out
 
 
 def models(w):
@@ -158,23 +167,24 @@ def models(w):
     for i, b in enumerate(props.blocks(w)):
         m["block%d" % i] = b
     m["slab"] = props.sheet([(-0.5, -0.5, 0), (0.5, -0.5, 0), (0.5, 0.5, 0), (-0.5, 0.5, 0)])[:6]
-    loops = {"jumppad": (props.jumppad(), 24), "platform": (props.platform(w), 20)}    # fps unused: the game's own phase
+    loops = {"jumppad": (props.jumppad(), 24), "platform": (props.platform(w), 20), "bridge": (foe_shapes.bridge(w), 30)}    # fps unused: the game's own phase
     if w == MEADOW:
-        m.update(islet=props.islet(), tree0=props.tree(1), tree1=props.tree(6), windmill=props.windmill(), trim=props.flower())
-        loops.update(sails=(props.sails(), 12), flyer=(props.butterfly(), 24))
+        m.update(islet=rig.load("islet").mesh({}), trim=props.flower())
+        loops.update(oak=(foe_shapes.swaying("oak", "crown"), 7), fir=(foe_shapes.swaying("fir", "crown", much=1.4), 6),
+                     windmill=(foe_shapes.windmill(), 14), flyer=(props.butterfly(), 24))
     elif w == CAVERN:
-        m.update(islet=props.stalactites(), shards=props.shards(), torch=props.torch(), trim=props.size(props.shards(5), 0.16))
+        m.update(islet=props.stalactites(), crag=rig.load("crag").mesh({}), mushrooms=rig.load("mushrooms").mesh({}), shards=props.shards(), torch=props.torch(), trim=props.size(props.shards(5), 0.16))
         loops.update(flyer=(props.bat(), 24))
     else:
-        m.update(islet=props.asteroid(), module=props.module(), dish=props.dish(), flyer=props.satellite(),
+        m.update(islet=rig.load("asteroid").mesh({}), module=props.module(), dish=props.dish(), flyer=props.satellite(),
                  trim=props.size(props.torch(), 0.32))
         loops.update(dish_head=(props.dish_head(), 6))
     files = {n: F.mdl([mesh]) for n, mesh in m.items()}
     files.update({n: F.mdl(frames) for n, (frames, _) in loops.items()})
     tables = {}
     for n, (frames, fps) in loops.items():
-        # A phase can touch 1, so those two keep their last frame spare.
-        tables[n] = _clock(len(frames) - (n in ("jumppad", "platform")), fps)
+        # A phase can touch 1, so those keep their last frame spare.
+        tables[n] = _clock(len(frames) - (n in ("jumppad", "platform", "bridge")), fps)
     return {**_under("models", w, files, "mdl"), **_under("models", w, tables, "ani")}
 
 

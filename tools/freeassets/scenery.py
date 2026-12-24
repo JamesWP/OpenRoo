@@ -86,7 +86,7 @@ def build(w, name, cells, blocks):
         kind = rnd.randrange(blocks)
         # The game leaves the floor out under an impassable cell.
         leo.model("slab", (u, v, h), texture="plate")
-        leo.model("block%d" % kind, (u, v, h), rnd.randrange(4) * math.pi / 2)
+        leo.model("block%d" % kind, (u, v, h), rnd.randrange(4) * math.pi / 2, texture="bush" if w.name == "Meadow" and kind == 1 else "atlas")
         if lamps < 6 and w.name != "Meadow" and kind == 0:
             lamps += 1
             top = h + 0.80
@@ -120,16 +120,19 @@ def build(w, name, cells, blocks):
         i = len(placed)
         placed.append((u, v))
         if w.name == "Meadow":
-            leo.model("islet", (u, v, h), yaw)
+            leo.model("islet", (u, v, h), yaw, texture="islet")
             if i == 0:
-                leo.model("windmill", (u, v, h + 0.1), yaw)
-                # The sails turn on the shaft in front of the cap.
-                leo.model("sails", (u - 0.66 * math.sin(yaw), v + 0.66 * math.cos(yaw), h + 1.82), yaw, ani=True)
+                leo.model("windmill", (u, v, h), yaw, ani=True, texture="windmill")
             else:
-                leo.model("tree%d" % (i % 2), (u, v, h + 0.05), yaw)
+                tree = rnd.choice(("oak", "oak", "fir"))
+                leo.model(tree, (u, v, h + 0.02), yaw, ani=True, texture=tree)
         elif w.name == "Cavern":
-            leo.model("islet", (u, v, h), yaw)
-            if i % 2 == 0:
+            if i % 3 == 2:
+                leo.model("crag", (u, v, h), yaw, texture="crag")
+                leo.model("mushrooms", (u, v, h), yaw, texture="mushrooms")
+            else:
+                leo.model("islet", (u, v, h), yaw)
+            if i % 3 == 0:
                 leo.model("shards", (u, v, h + 0.15), yaw)
                 leo.billboard("lamp", (u, v, h + 1.0), 1.6)
             elif i == 1:
@@ -141,7 +144,7 @@ def build(w, name, cells, blocks):
         elif i % 3 == 2:
             leo.model("module", (u, v, h), yaw)
         else:
-            leo.model("islet", (u, v, h), yaw)
+            leo.model("islet", (u, v, h), yaw, texture="asteroid")
 
     ru, rv = cols / 2, rows / 2
     if w.name == "Meadow":

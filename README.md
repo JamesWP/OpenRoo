@@ -107,8 +107,13 @@ data; it is all Python, with no libraries, under `tools/freeassets/`:
 - `worlds.py`: what tells one world from another, its colours first of all.
 - `levels.py`: the maps, drawn as text.  `scripts.py`: the camera flights,
   captions and babble that introduce them.
-- `props.py`, `creatures.py`, `materials.py`: the models, animations and
-  their skins.  `surfaces.py`: tiles, walls and skies.
+- `sculpted/`: the roo, the foes, the bridges, the trees and the like: a skin,
+  a skeleton and a painted texture for each.  They are made by hand, as
+  sculptures in code, in `tools/sculpt/`, and checked in; `python3
+  tools/sculpt/bake.py [name]` bakes one again after a change (it needs `g++`).
+- `rig.py`, `roo.py`, `foes.py`: their skeletons and animations.
+- `props.py`, `creatures.py`, `materials.py`: the simpler models and what the
+  roo wears, and their skins.  `surfaces.py`: tiles, walls and skies.
 - `theme.py`, `scenery.py`: the `.thm` and `.leo` files that put it together.
 - `sounds.py`, `ui.py`: sound effects, and the HUD and menus.
 

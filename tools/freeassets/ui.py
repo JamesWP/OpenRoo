@@ -27,7 +27,7 @@ plate.  The menus' headings and widgets serve every world, in gold on slate.
 import functools
 import math
 
-from . import creatures, materials, paint as P, props, surfaces
+from . import creatures, materials, paint as P, props, roo, surfaces
 from .canvas import Canvas, arc, circle, polygon, rect, ring, segment
 from .materials import BARK, METAL, ROCK
 from .render import outlined, picture
@@ -111,7 +111,8 @@ def well(c, x0, y0, x1, y1, radius=6.0):
 
 def icon(w, mesh, size, texture=None, **view):
     """A model's picture, edged, size pixels across."""
-    pic = picture(mesh, texture or _atlas(w), size - 6, **view)
+    parts = mesh if mesh and isinstance(mesh[0][0], list) else [(mesh, texture or _atlas(w))]
+    pic = picture(parts, None, size - 6, **view)
     pad = [(0, 0, 0, 0.0)] * size
     side = [(0, 0, 0, 0.0)] * 3
     return outlined([pad] * 3 + [side + row + side for row in pic] + [pad] * 3, 2)
@@ -123,10 +124,11 @@ def gem_icon(w, size):
 
 def face(w, size):
     """The player's head, in the world's hat."""
-    mesh = creatures.roo() + creatures.HATS[w.name]()()
+    mesh = roo.shape()
     # Only what is above the shoulders.
-    head = [i for i in range(0, len(mesh), 3) if min(mesh[i + k][0][2] for k in range(3)) > 0.56]
-    return icon(w, [mesh[i + k] for i in head for k in range(3)], size, yaw=28, pitch=6)
+    head = [i for i in range(0, len(mesh), 3) if min(mesh[i + k][0][2] for k in range(3)) > 0.60]
+    return icon(w, [([mesh[i + k] for i in head for k in range(3)], roo.body().texture()),
+                    (creatures.HATS[w.name]()(), _atlas(w))], size, yaw=28, pitch=6)
 
 
 def hud(w):
@@ -344,8 +346,9 @@ def logo():
     c = Canvas(128, 128, 2)
     c.fill(circle(64, 56, 50), lambda x, y, d: P.mix((255, 224, 120), (232, 96, 72), P.step(8, 100, y)))   # a low sun
     c.fill(ring(64, 56, 49, 52), lambda x, y, d: _gilt(x, y, d, 4, 104))
-    roo = creatures.roo(hop=0.0) + creatures.straw_hat()()
-    c.paste(icon(MEADOW, roo, 200, yaw=52, pitch=8), 64, 52)
+    pose = roo.hop(0.45)
+    figure = [(roo.shape(**pose), roo.body().texture()), (creatures.straw_hat()(**pose), _atlas(MEADOW))]
+    c.paste(icon(MEADOW, figure, 200, yaw=52, pitch=8), 64, 52)
     c.text("OPEN ROO", 64, 110, 2.3, 0xffe060, outline=0x201408)
     return c.tga()
 
