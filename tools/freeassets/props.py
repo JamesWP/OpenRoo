@@ -160,8 +160,8 @@ def stair(w):
         m += move(skin(block(1 / n + 0.03, 0.80, 0.06, 0.012), WOOD), x, 0, (i + 1) / n - 0.06)
         m += move(skin(block(1 / n, 0.72, (i + 1) / n - 0.05 + 0.18), ROCK), x, 0, -0.18)
     slope = lambda y, z: limb([(-0.5, y, z), (0.5, y, z + 1.0)], [0.035, 0.035], 6)
-    side = skin(slope(0.44, 0.10), BARK if w.name == "Meadow" else METAL)
-    if w.name == "Orbit":
+    side = skin(slope(0.44, 0.10), BARK if w.kind == "Meadow" else METAL)
+    if w.kind == "Orbit":
         side += skin(limb([(-0.5, 0.44, 0.16), (0.5, 0.44, 1.16)], [0.012, 0.012], 4), GLOW)
     else:
         for x in (-0.4, 0.4):
@@ -171,30 +171,49 @@ def stair(w):
                        for i in range(0, len(side), 3) for p, n, uv in (side[i], side[i + 2], side[i + 1])]
 
 
-def chute():
-    """A slide's trough: down one height from +x to -x, uvs along it so its
-    texture can run."""
+def chute(w):
+    """A slide's trough, down one height from +x to -x: a hollowed half log, a
+    stone gutter or a steel chute.  Its own texture runs down it."""
+    section = {"Meadow": [(-0.47, 0.10), (-0.45, 0.17), (-0.41, 0.19), (-0.37, 0.16), (-0.27, 0.06), (-0.14, 0.01)],
+               "Cavern": [(-0.48, 0.12), (-0.47, 0.21), (-0.35, 0.21), (-0.32, 0.09), (-0.22, 0.03), (-0.10, 0.01)],
+               "Orbit": [(-0.47, 0.14), (-0.46, 0.20), (-0.42, 0.20), (-0.36, 0.07), (-0.28, 0.02), (-0.14, 0.01)]}[w.kind]
+    section = section + [(0.0, 0.0)] + [(-y, h) for y, h in reversed(section)]
+    last = len(section) - 1
     rows = []
-    section = [(-0.46, 0.16), (-0.40, 0.17), (-0.33, 0.03), (0.0, 0.0), (0.33, 0.03), (0.40, 0.17), (0.46, 0.16)]
     for i in range(5):
         x = 0.5 - i / 4
-        z = x - 0.5 + 0.02
-        rows.append([((x, y, z + h), (-0.6, -y * 0.8 if abs(y) < 0.4 else 0, 0.8), (j / 6, i / 4)) for j, (y, h) in enumerate(section)])
+        row = []
+        for j, (y, h) in enumerate(section):
+            (y0, h0), (y1, h1) = section[max(0, j - 1)], section[min(last, j + 1)]
+            row.append(((x, y, x - 0.48 + h), (-0.6 * (y1 - y0), h0 - h1, 0.8 * (y1 - y0) + 0.05), (j / last, i / 4)))
+        rows.append(row)
     return grid(rows)
 
 
-def chute_frame():
+def chute_frame(w):
+    """Its sides and underside."""
     m = []
-    for y in (-0.44, 0.44):
-        m += skin(limb([(0.5, y, 0.13), (-0.5, y, -0.87)], [0.045, 0.045], 6), METAL)
-    bottom = [((0.5, -0.42, -0.02), (0, 0, -1), (0, 0)), ((0.5, 0.42, -0.02), (0, 0, -1), (1, 0)),
-              ((-0.5, -0.42, -1.02), (0, 0, -1), (0, 1)), ((-0.5, 0.42, -1.02), (0, 0, -1), (1, 1))]
-    return m + skin(grid([bottom[:2], bottom[2:]]), WOOD)
+    under = {"Meadow": (BARK, 0.24), "Cavern": (ROCK, 0.30), "Orbit": (METAL, 0.08)}[w.kind]
+    k = 6
+    rows = []
+    for i in range(3):
+        x = 0.5 - i / 2
+        row = []
+        for j in range(k + 1):
+            a = math.pi * j / k
+            y, z = -0.47 * math.cos(a), 0.11 - (0.11 + under[1]) * math.sin(a) ** 0.8
+            row.append(((x, -y, x - 0.48 + z), (0.4, -y, -0.3 - math.sin(a)), (j / k, i / 2)))
+        rows.append(row)
+    m += skin(grid(rows), under[0])
+    if w.kind == "Orbit":
+        for y in (-0.45, 0.45):
+            m += skin(limb([(0.5, y, 0.23), (-0.5, y, -0.77)], [0.035, 0.035], 6), GLOW)
+    return m
 
 
 def lift(w):
     m = skin(move(block(0.98, 0.98, 0.10, 0.03), z=-0.10), METAL) + skin(move(block(0.70, 0.70, 0.10, 0.03), z=-0.18), DARK)
-    if w.name == "Orbit":
+    if w.kind == "Orbit":
         return m + skin(move(lathe([(0.10, 0), (0.22, 0.10), (0.24, 0.16)], 10), z=-0.34), ENERGY)
     for x, y in ((0.42, 0.42), (-0.42, 0.42), (0.42, -0.42), (-0.42, -0.42)):
         m += skin(move(ball(0.055, seg=6, rings=4), x, y, 0.02), GOLD)
@@ -206,13 +225,13 @@ def platform(w):
     frames = []
     for f in range(11):
         t = f / 10
-        if w.name == "Meadow":       # a leaf borne by two pairs of beating wings
+        if w.kind == "Meadow":       # a leaf borne by two pairs of beating wings
             m = skin(move(block(0.92, 0.96, 0.08, 0.03), z=-0.08), WOOD) + skin(move(block(0.66, 0.98, 0.06, 0.02), z=-0.13), LEAF)
             flap = 30 * math.sin(TAU * t)
             for y in (-0.22, 0.22):
                 quad = sheet([(0.46, y - 0.18, -0.06), (0.95, y - 0.24, 0.0), (0.98, y + 0.16, 0.0), (0.46, y + 0.12, -0.06)])
                 m += skin(mirrored(turn(quad, "y", -flap, (0.46, 0, -0.06))), WHITE)
-        elif w.name == "Cavern":     # an ore cart's bed over a churning rune
+        elif w.kind == "Cavern":     # an ore cart's bed over a churning rune
             m = skin(move(block(0.94, 0.94, 0.10, 0.03), z=-0.10), WOOD)
             for y in (-0.36, 0.36):
                 m += skin(move(block(0.98, 0.10, 0.13, 0.02), 0, y, -0.12), METAL)
@@ -245,16 +264,16 @@ def falling(w):
     """A slab of broken pieces, for the explode debris too."""
     m = []
     for i, (x, y, sx, sy) in enumerate(((-0.25, -0.27, 0.46, 0.42), (0.24, -0.22, 0.48, 0.52), (-0.22, 0.21, 0.52, 0.50), (0.26, 0.27, 0.44, 0.42))):
-        m += move(skin(block(sx, sy, 0.10 + 0.02 * (i % 2), 0.025), (ROCK, WOOD)[w.name == "Meadow"]), x, y, -0.11)
+        m += move(skin(block(sx, sy, 0.10 + 0.02 * (i % 2), 0.025), (ROCK, WOOD)[w.kind == "Meadow"]), x, y, -0.11)
     return m
 
 
 def obstacle(w):
     """What a bomb clears: a rock pile, a crystal growth, a cargo stack."""
-    if w.name == "Meadow":
+    if w.kind == "Meadow":
         parts = ((0, 0, 0.26, 0.34, 1), (0.25, -0.22, 0.14, 0.20, 2), (-0.27, 0.18, 0.15, 0.21, 3), (-0.18, -0.28, 0.12, 0.17, 4), (0.20, 0.27, 0.13, 0.18, 5))
         return sum((skin(move(rough(r, seed), x, y, z), ROCK) for x, y, z, r, seed in parts), [])
-    if w.name == "Cavern":
+    if w.kind == "Cavern":
         m = skin(move(rough(0.36, 7, 0.45), z=0.10), ROCK)
         for i, (x, y, a, h) in enumerate(((0, 0, 4, 0.78), (0.17, 0.06, 26, 0.56), (-0.18, 0.02, -24, 0.60), (0.02, 0.2, 10, 0.5), (0.05, -0.2, -8, 0.52))):
             m += skin(move(spike(0.095 - 0.008 * i, h, 6, a), x, y, 0.08), ENERGY if i % 2 else GLOW)
@@ -279,11 +298,11 @@ def _crate(material=WOOD, frame=BARK):
 
 
 def blocks(w):
-    if w.name == "Meadow":
+    if w.kind == "Meadow":
         stump = skin(lathe([(0.44, 0), (0.34, 0.10), (0.31, 0.50), (0.33, 0.56), (0.0, 0.57)], 11), BARK) \
             + skin(move(ball(0.13, 0.13, 0.05, 8, 4), 0.33, 0.05, 0.36), PETAL) + skin(move(ball(0.10, 0.10, 0.04, 8, 4), -0.30, -0.16, 0.24), PETAL)
         return [_crate(), rig.load("bush").mesh({}), stump]
-    if w.name == "Cavern":
+    if w.kind == "Cavern":
         pillar = skin(lathe([(0.40, 0), (0.40, 0.10), (0.27, 0.16), (0.24, 0.62), (0.30, 0.70), (0.17, 0.80), (0.0, 0.76)], 9, True), ROCK)
         stal = skin(move(rough(0.38, 5, 0.4), z=0.08), ROCK)
         for x, y, r, h in ((0, 0, 0.20, 0.95), (0.23, 0.08, 0.13, 0.55), (-0.2, 0.14, 0.12, 0.45), (0.0, -0.24, 0.12, 0.5)):
@@ -296,6 +315,9 @@ def blocks(w):
     for i in range(5):
         console += skin(move(ball(0.028, seg=5, rings=3), -0.26 + 0.13 * i, -0.12, 0.485), (GLOW, ENERGY, CLOTH)[i % 3])
     return [_crate(METAL, DARK), tank, console]
+
+
+APPLE_REACH, APPLE_HEIGHT = 0.80, 1.62
 
 
 # ─── Scenery ─────────────────────────────────────────────────────────────────
@@ -367,6 +389,36 @@ def bat():
         m += skin(mirrored(turn(spike(0.022, 0.08, 4), "x", 10)), DARK) + skin(mirrored(move(ball(0.014, seg=4, rings=3), 0.025, -0.115, 0.02)), ENERGY)
         frames.append(m)
     return frames
+
+
+def boulder():
+    return skin(move(facet(rough(0.40, 9, 0.75, 10, 6)), z=0.22), ROCK) + skin(move(facet(rough(0.20, 4, 0.7)), 0.30, -0.26, 0.10), ROCK)
+
+
+def apples(seed=8):
+    """The fruit of an oak-sized tree."""
+    rnd = random.Random(seed)
+    m = []
+    for i in range(16):
+        a, up = i * 2.4, rnd.uniform(-0.45, 0.6)
+        r = APPLE_REACH * math.cos(up)
+        m += skin(move(ball(0.085, seg=6, rings=4), r * math.cos(a), r * math.sin(a), APPLE_HEIGHT + 0.8 * APPLE_REACH * math.sin(up)), PETAL)
+    return m
+
+
+def sand(reach=45, tiles=4):
+    """The desert a town stands on, its texture over again every few cells."""
+    at = lambda x, y: ((x, y, 0.0), (0, 0, 1), (x / tiles, -y / tiles))
+    a, b, c, d = at(-reach, -reach), at(reach, -reach), at(reach, reach), at(-reach, reach)
+    return [a, b, c, a, c, d]
+
+
+def slab(look, n):
+    """A square of the floor in the look-th of its n x n looks, for the ground
+    under scenery."""
+    c, r = look % n, look // n
+    return sheet([(-0.5, -0.5, 0), (0.5, -0.5, 0), (0.5, 0.5, 0), (-0.5, 0.5, 0)],
+                 [((c + u) / n, (r + v) / n) for u, v in ((0, 1), (1, 1), (1, 0), (0, 0))])[:6]
 
 
 def dish():

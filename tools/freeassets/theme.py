@@ -5,6 +5,7 @@ A record is a model, a field (a tile-top square), a billboard or a particle
 system.  Under it go its placement keywords, then its textures, each drawn as
 a pass with its own blend, condition and effect.
 """
+from .surfaces import VARIATIONS
 from .worlds import ORBIT
 
 ADD = ("SrcBlend One", "DestBlend One")
@@ -69,7 +70,7 @@ def write(w):
     def foe(name):
         return model(name, look(name), ani=name, extra=("Specular",))
     catcher, thrower = foe("catcher"), foe("thrower")
-    if w == ORBIT:
+    if w.kind == "Orbit":
         thrower += particles("thruster", extra=("Position 0 0.15 0",), follow="movable1")
 
     # The player: the body, what the world has it wear, its folded glider
@@ -78,17 +79,18 @@ def write(w):
     player = model("roo", look("roo\\roo", alive), look("ghost", *ADD, dead), ani="roo") \
         + model("hat", look("atlas", alive), ani="hat") \
         + model("pack", look("atlas", "Condition Paraglide"), ani="pack")
-    if w == ORBIT:
+    if w.kind == "Orbit":
         player += model("glass", look("reflection", *ADD, "Environment", alive), ani="glass", extra=("NoZWrite", "NoShadow"))
 
-    plate = field(look("plate"))
+    box = "crate" if w.name == "Dust" else "atlas"
+    plate = field(look("plate"))     # what stands on a tile brings the plain floor with it
     objects = {
         "John": player,
         "Catcher": catcher,
         "CatcherFX": model("catcher", look("catcher"), extra=explode) + particles("burst"),
         "Thrower": thrower,
         "ThrowerFX": model("thrower", look("thrower"), extra=explode) + particles("burst"),
-        "Plate": plate,
+        "Plate": field(look("plates")),
         "Side": field(look("side", *BLEND, "TextureAdress Wrap")),
         "Exit": field(look("exit"), look("rays", *ADD, "Turn 0.0012", "Condition Active"))
         + particles("exit", "Condition Active")
@@ -101,7 +103,7 @@ def write(w):
         "JumpPad": plate + model("jumppad", ani="jumppad", extra=("Specular",)),
         "Teleporter": field(look("teleporter"), look("swirl", *ADD, "Turn 0.003")) + particles("teleporter")
         + field(look("rays", *ADD, "Turn -0.004", "Condition Active")),
-        "Slide": model("chute", look("chevrons", "TextureAdress Wrap", "Scroll 0 -0.0012")) + model("chute_frame"),
+        "Slide": model("chute", look("chute", "TextureAdress Wrap")) + model("chute_frame"),
         "Ice": field(look("ice"), look("glint", *ADD, "TextureAdress Wrap", "Flash 1 0.00025 3")),
         "Switch": field(look("switch"), look("switch_glow", *ADD, "Pulse 0.004 0")),
         "Bridge": model("bridge", look("bridge"), ani="bridge"),
@@ -129,8 +131,8 @@ def write(w):
         + particles("fuse", extra=("Position 0.07 0.55 0",)),
         "Explosion": model("bomb", extra=explode) + particles("explosion") + particles("embers"),
         "SpeedFX": particles("speed", follow="movable2"),
-        "Obstacle": plate + model("obstacle", look("atlas", "Condition InActive")),
-        "ObstacleFX": plate + model("obstacle", extra=("Explode 3 0.4 260 0 0.4 0",)),
+        "Obstacle": plate + model("obstacle", look(box, "Condition InActive")),
+        "ObstacleFX": plate + model("obstacle", look(box), extra=("Explode 3 0.4 260 0 0.4 0",)),
     }
 
     lines = ["// %s (tools/gen_assets.py made this; tools/freeassets/theme.py)" % w.name, "", "Environment", "{"]
@@ -142,7 +144,7 @@ def write(w):
     lines.append("\tAmbient\t%06X" % w.ambient)
     if w.fog:
         lines.append("\tFog linear %g %g %06X" % w.fog)
-    lines += ["\tSky\t%ssky\\sky" % tex, "\tSideHeight\t1.0"]
+    lines += ["\tSky\t%ssky\\sky" % tex, "\tSideHeight\t1.0", "\tFloorVariations\t%d" % VARIATIONS]
     lines += ["\tSound %s\twaves\\%s\\%s.wav" % (event, low, wave) for event, wave in SOUNDS.items()]
     lines.append("}")
     for name, body in objects.items():

@@ -7,7 +7,7 @@ static V3 grained(V3 c, V3 p, float size, float much) { return c * (1 - much + 2
 Sculpt beetle()
 {
     Sculpt s;
-    s.name = "beetle"; s.triangles = 1300; s.texture = 512;
+    s.name = "beetle"; s.triangles = 800; s.texture = 512;
     const unsigned RED = 0xd83a24, DARK = 0x2b1b24;
     s.bone("body", "", {0, .08f, .22f}, {0, .30f, .24f});
     s.bone("head", "body", {0, -.13f, .22f}, {0, -.30f, .23f});
@@ -61,7 +61,7 @@ Sculpt beetle()
 Sculpt toad()
 {
     Sculpt s;
-    s.name = "toad"; s.triangles = 1300; s.texture = 512;
+    s.name = "toad"; s.triangles = 800; s.texture = 512;
     const unsigned SKIN = 0x6f9c36, PALE = 0xe9dda4;
     s.bone("body", "", {0, .16f, .14f}, {0, .0f, .24f});
     s.bone("head", "body", {0, -.06f, .24f}, {0, -.26f, .28f});
@@ -112,7 +112,7 @@ Sculpt toad()
 Sculpt crawler()
 {
     Sculpt s;
-    s.name = "crawler"; s.triangles = 1500; s.texture = 512;
+    s.name = "crawler"; s.triangles = 900; s.texture = 512;
     const unsigned HIDE = 0x553a78, CRYSTAL = 0x50e0ff, FANG = 0xe8dcc8;
     s.bone("body", "", {0, .0f, .25f}, {0, -.10f, .25f});
     s.bone("rump", "body", {0, .05f, .27f}, {0, .32f, .33f});
@@ -172,7 +172,7 @@ Sculpt crawler()
 Sculpt golem()
 {
     Sculpt s;
-    s.name = "golem"; s.triangles = 1300; s.texture = 512;
+    s.name = "golem"; s.triangles = 800; s.texture = 512;
     const unsigned STONE = 0x7d7486;
     s.bone("hips", "", {0, .02f, .24f}, {0, .02f, .30f});
     s.bone("chest", "hips", {0, .02f, .32f}, {0, .02f, .56f});
@@ -243,7 +243,7 @@ static V3 plated(const Spot &s, V3 c)
 Sculpt rover()
 {
     Sculpt s;
-    s.name = "rover"; s.triangles = 1400; s.texture = 512;
+    s.name = "rover"; s.triangles = 850; s.texture = 512;
     const unsigned YELLOW = 0xf0a81c, STEEL = 0x8f9aa8, DARK = 0x2a313c;
     s.bone("body", "", {0, .02f, .36f}, {0, .02f, .56f});
     s.bone("head", "body", {0, .0f, .59f}, {0, -.05f, .70f});
@@ -299,7 +299,7 @@ Sculpt rover()
 Sculpt turret()
 {
     Sculpt s;
-    s.name = "turret"; s.triangles = 1300; s.texture = 512;
+    s.name = "turret"; s.triangles = 800; s.texture = 512;
     const unsigned WHITE = 0xd8dce4, STEEL = 0x788494, DARK = 0x262c38;
     s.bone("body", "", {0, 0, .30f}, {0, 0, .42f});
     s.bone("gun", "body", {0, .0f, .40f}, {0, -.30f, .56f});

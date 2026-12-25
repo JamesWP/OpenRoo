@@ -60,7 +60,7 @@ static void draw_scene(Game *g, Renderer *renderer, draw::Frame &f)
         // state of their own, and the last record drawn may have had none to
         // write, so the pass's state is set again.
         draw::beginPass(f, draw::Pass::Opaque);
-        Scene_DrawSceneObjects(renderer, d3d, eye, f.now);
+        Scene_DrawSceneObjects(renderer, d3d, eye, f.now, false);
     }
     draw::beginPass(f, draw::Pass::Effects);
     {
@@ -77,6 +77,8 @@ static void draw_scene(Game *g, Renderer *renderer, draw::Frame &f)
     draw::beginPass(f, draw::Pass::Particles);
     {
         PROF_SCOPE("translucent");
+        Scene_DrawSceneObjects(renderer, d3d, eye, f.now, true);
+        draw::beginPass(f, draw::Pass::Particles);
         level->draw(f, draw::Pass::Particles, world->map(), world->now());
         drawWorld(f, draw::Pass::Particles, *world);
         Scene_DrawParticleSystems(&renderer->scene, renderer->showSplinePaths,

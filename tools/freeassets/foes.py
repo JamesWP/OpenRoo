@@ -249,7 +249,7 @@ BRIDGES = {"Meadow": ("fern", fern), "Cavern": ("slabs", slabs), "Orbit": ("deck
 
 
 def bridge(w, frames=16):
-    name, pose = BRIDGES[w.name]
+    name, pose = BRIDGES[w.kind]
     r = rig.load(name)
     return [r.mesh(pose(i / frames)) for i in range(frames + 1)]
 
@@ -266,3 +266,13 @@ def swaying(name, bone, frames=20, much=2.2):
     """A tree in the wind."""
     r = rig.load(name)
     return [r.mesh({bone: (much * wave(i / frames), 0.8 * much * wave(i / frames, 0.3), 0)}) for i in range(frames)]
+
+
+def crane(frames=32):
+    """A loading arm at work: round to one side, down, up and back."""
+    r = rig.load("crane")
+
+    def pose(t):
+        reach = 0.5 - 0.5 * math.cos(4 * math.pi * t)           # down twice a round
+        return {"base": (0, 0, 70 * wave(t)), "arm": (14 * reach, 0, 0), "fore": (24 * reach, 0, 0), "grab": (-38 * reach, 0, 0)}
+    return [r.mesh(pose(i / frames)) for i in range(frames)]

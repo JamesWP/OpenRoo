@@ -26,7 +26,7 @@ line on screen).
 Coordinates are a cell's (u, v) and a height, as the map's cells are.
 
 There is no recorded voice: each caption plays a babble, a run of short
-pitched syllables about as long as the caption takes to read, seeded by
+sung vowels about as long as the caption takes to read, seeded by
 its text so it is the same every run.
 """
 import math
@@ -35,6 +35,7 @@ import zlib
 
 from . import formats as F
 from . import levels
+from . import sounds
 
 # Each level's captions, in order, each with the map glyph the camera moves
 # over while it shows (the first such cell; None stays where it is, "S" is
@@ -43,79 +44,100 @@ INTROS = {
     "First":    [("Welcome to Open Roo.", "S"),
                  ("Collect every crystal...", "*"),
                  ("...then reach the green exit\nbefore time runs out.", "E")],
-    "Climb":    [("Stairs take you up one step at a time.", "v"),
+    "Climb": [("One stair for each storey,\nand never where the last one was.", ">"),
                  ("The exit is at the very top.", "E")],
     "Ledges":   [("You can hop down a ledge...", "S"),
                  ("...but not back up.\nTake the stairs where there are some.", ">"),
                  ("Think before you leave the hill.", "E")],
     "Whee":     [("Slides only go one way: down.", "→"),
                  ("Which one last?", "↓")],
-    "Pads":     [("Step on a pad and you come out\nof its partner...", "a"),
+    "Pads": [("Step on a pad and you come out\nof its partner...", "a"),
                  ("...still going the way you went in.", "b")],
     "Switch":   [("Stand on a switch to raise its bridge.", "s"),
                  ("Stand on it again, and down it goes.", "1")],
-    "Company":  [("You are not alone here.", None),
-                 ("The catcher hunts you down.\nKeep moving.", "C"),
-                 ("A snowflake buys five seconds.", "F")],
-    "Orchard":  [("The slide is the only way out.", "↓"),
-                 ("Is everything ready down there?", "~")],
+    "Clocks":   [("Not enough time to reach the exit!", "E"),
+                 ("Every clock buys five seconds more.\nPlan your way from one to the next.", "+")],
+    "Forest": [("You are not alone in this wood.", None),
+                 ("The catchers hunt you down.\nKeep the trees between you.", "C"),
+                 ("A snowflake stops them for five seconds.", "F")],
+    "Orchard": [("The way out is a long way round.", "E"),
+                 ("Every switch, slide and ledge\nchanges what you can go back for.", "s"),
+                 ("Plan the end first.", "~")],
     "Rubble":   [("A bomb clears everything\nright around it.", "B"),
                  ("One in the right place\ndoes the work of two.", "x")],
-    "Crumble":  [("Cracked slabs drop behind you.", "D"),
-                 ("Visit every island,\nand cross no slab twice.", "E")],
+    "Crumble": [("Cracked slabs drop behind you.", "D"),
+                 ("Every one is a way you will\nnot have again.", "E")],
     "Floors":   [("On ice you go until something stops you.", "i"),
                  ("Use the rocks.", "#")],
-    "Spring":   [("Too high to climb.", "5"),
+    "Spring": [("Too high to climb.", "E"),
                  ("Run at the spring,\nand it carries you on over.", "j")],
-    "Lifts":    [("Going up!", "="),
-                 ("They do not wait for you.", None)],
-    "Carriers": [("One of these has a crystal.\nIt will not hand it over.", "G"),
+    "Lifts": [("Going up!", "="),
+                 ("Coming down is quicker,\nand there is no undoing it.", "D")],
+    "Collapse": [("The cave is coming down.\nRun!", "D"),
+                 ("Each clock gives you\nfive seconds more.", "+")],
+    "Carriers": [("These have the crystals.\nThey will not hand them over.", "G"),
                  ("Bombs are very persuasive.", "B")],
     "Hidden":   [("Some crystals are buried.", "X"),
                  ("So are more bombs.", "Z"),
                  ("You have none to waste.", "B")],
-    "Guard":    [("Get what you need from this side first.", "S"),
-                 ("That slab will not hold twice.", "D"),
-                 ("And this one waits by the exit.", "U")],
-    "Ferry":    [("Shuttles run both ways.", "P"),
-                 ("But not all the way round.", "Q")],
-    "Air":      [("Step off the edge with a paraglider\nand it opens as you fall.", "p"),
-                 ("You have two flights.", None),
-                 ("One of them ends here.", "E")],
-    "Barrage":  [("Heads down!", "T"),
-                 ("The shield will see you across.", "o")],
+    "Guard": [("This one waits by the exit,\nand it will not move.", "U"),
+                 ("Save a bomb for it.", "B")],
+    "Ferry": [("Shuttles run both ways.", "S"),
+                 ("Nothing else here does.", "E")],
+    "Air": [("Step off the edge with a paraglider\nand it opens as you fall.", "p"),
+                 ("The higher you start,\nthe further you go.", None)],
+    "Barrage": [("Heads down!", "T"),
+                 ("The shield will see you\npart of the way up.", "o")],
     "Circuit":  [("Three switches, three bridges.", "s"),
                  ("Every one is in your way.", "r")],
-    "Thieves":  [("This one wants your crystals too.", "H"),
-                 ("Get to them first.", "*")],
-    "Factory":  [("They are making more of them.", "O"),
-                 ("Do not hang about.", None)],
-    "Runner":   [("It has a crystal, and it is\nrunning away with it.", "R"),
-                 ("Leave a bomb in its way.", "B")],
+    "Dash":     [("Your tank is nearly empty.", "S"),
+                 ("Each clock is five more seconds of air.", "+")],
+    "Thieves": [("This one wants your crystals too.", "H"),
+                 ("You can spare five.\nGet to the rest first.", "*")],
+    "Factory": [("They are making more of them.", "O"),
+                 ("And one of them likes switches.", "W")],
+    "Runner": [("They have crystals, and they are\nrunning away with them.", "R"),
+                 ("Leave a bomb in their way.", "B")],
     "Everything": [("Everything you have learned,\nall in one place.", None),
                  ("Good luck.", "E")],
+    "BonusSlides": [("Bonus! There is a life down there.", "L"),
+                 ("Slide off the wrong side\nand you will not see it.", "S")],
+    "BonusStairs": [("Bonus! All the way in,\nand all the way up.", "S"),
+                 ("The life is by the exit.\nRun!", "L")],
+    "BonusSlabs": [("Bonus! Every slab holds\njust once.", "D"),
+                 ("Know your way before you start.", "L")],
+    "BonusRush": [("Bonus! The life is on top.", "L"),
+                 ("So is everyone else, soon.", "O")],
+    "BonusGlide": [("Bonus! A life for those\nwho look before they leap.", "L"),
+                 ("Choose which edge.", "p")],
+    "Dust2": [("Rush B? Rush A?\nIt is all in the crates.", "X"),
+              ("You have the bomb.", "B"),
+              ("They are at the far end of mid.", "E")],
 }
 
 SPEED = 14.0     # characters a second a caption is read at
 SYLLABLE = 0.11  # seconds
 
 
+VOWELS = ((730, 1090), (530, 1840), (390, 1990), (570, 840), (440, 1020))      # the first two formants, Hz
+
+
 def babble(text):
-    """A voice for text: syllables at random pitches, falling at the end."""
+    """A voice for text: a vowel a syllable, some with a breath of a consonant
+    before, the pitch wandering and falling at the end."""
     rnd = random.Random(zlib.crc32(text.encode()))
     count = max(3, int(len(text) / SPEED / SYLLABLE))
-    out = []
-    base = rnd.uniform(240, 320)
+    out, at, base = [], 0.0, rnd.uniform(215, 275)
     for i in range(count):
-        f = base * rnd.choice((1.0, 1.125, 1.25, 1.5)) * (0.8 if i == count - 1 else 1.0)
-        n = int(F.RATE * SYLLABLE * rnd.uniform(0.6, 1.0))
-        for k in range(n):
-            t = k / n
-            env = math.sin(math.pi * t) ** 0.5
-            out.append(0.3 * env * (math.sin(2 * math.pi * f * k / F.RATE)
-                                    + 0.3 * math.sin(4 * math.pi * f * k / F.RATE)))
-        out += [0.0] * int(F.RATE * SYLLABLE * rnd.uniform(0.1, 0.4))
-    return F.wav(out)
+        f = base * rnd.choice((1.0, 1.06, 1.125, 1.25)) * (0.84 if i == count - 1 else 1.0)
+        long = SYLLABLE * rnd.uniform(0.75, 1.15)
+        a, b = rnd.choice(VOWELS)
+        if rnd.random() < 0.5:
+            out.append((at, sounds.air(0.035, ((0, 0), (0.4, 1), (1, 0)), [(rnd.uniform(1800, 4200), 2500, 0.6, 0.25)], i)))
+        out.append((at + 0.015, sounds.voice(((0, f), (0.4, f * 1.05), (1, f * 0.94)), long, (1.0, 0.6, 0.45, 0.35, 0.28, 0.2, 0.15, 0.1),
+                                             ((a, 170, 2.5), (b, 220, 1.8)), ((0, 0), (0.2, 1), (0.7, 0.8), (1, 0)), rough=0.01)))
+        at += long + SYLLABLE * rnd.uniform(0.0, 0.25)
+    return F.wav(sounds.master(sounds.mix(*out), "voice"))
 
 
 def find(text, glyph):

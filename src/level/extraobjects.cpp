@@ -505,6 +505,11 @@ int ExtraObjects::parseEntry(const char *entry)
         else if (strcmp(w, "Model") == 0)     parseModel();
         else if (strcmp(w, "Billboard") == 0) parseBillboard();
         else continue;
+        if (objectCount_ + 1 >= RECORD_MAX) {
+            // One record is always being filled in, so the last is never counted.
+            g_logger.write("LEO: over %d objects; the rest are left out\n", RECORD_MAX - 1);
+            return 1;
+        }
         objectCount_++;
         return 1;
     }

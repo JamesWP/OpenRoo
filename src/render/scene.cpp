@@ -120,7 +120,6 @@ static bool segment_hits_object(const SceneObject *o, const float p[3],
     float mid[3];
     for (int i = 0; i < 3; ++i)
         mid[i] = p[i] + d[i] * K_HALF;
-    float halfLen = (float)sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) * K_HALF;
     // PRESERVED: a constant quarter-turn, not the object's own rotation; the
     // box comes out right only because the turn is exactly 90 degrees.
     float c = (float)cos(K_BOX_TURN), s = (float)sin(K_BOX_TURN);
@@ -145,10 +144,8 @@ static bool segment_hits_object(const SceneObject *o, const float p[3],
 
     float ad[3] = { fabsf(d[0]), fabsf(d[1]), fabsf(d[2]) };
 
-    // PRESERVED: the face-axis terms scale by |D|/2 * |D.i| rather than
-    // |D.i|/2, which is correct only for a unit direction.
     for (int i = 0; i < 3; ++i)
-        if (!(halfLen * ad[i] + h[i] >= fabsf(diff[i])))
+        if (!(ad[i] * K_HALF + h[i] >= fabsf(diff[i])))
             return false;
     // Edge axes: D x each box axis.
     if (!(h[1] * ad[2] + h[2] * ad[1] >= fabsf(d[2] * diff[1] - diff[2] * d[1])))

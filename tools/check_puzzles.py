@@ -16,6 +16,10 @@ bot instead.  The columns:
     keys   steps and turns of the whole solution
     traps  of the positions there are, the share the exit is out of reach from
     luck   how often someone who takes any way on at random gets through
+
+A foe has to be able to do what its type does (freeassets/foecheck.py), and a
+bonus level's life has to be within reach.  A race (a map with clocks) must also take longer than its limit, or the clocks
+would be no use.
 """
 import argparse
 import concurrent.futures
@@ -28,18 +32,27 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "bot"))
 import backtest  # noqa: E402
-from freeassets import levels, solver  # noqa: E402
+from freeassets import foecheck, levels, solver  # noqa: E402
 
 FOES = "CTGARHUWKMNO"
+FOE_SHARE = 0.85         # a foe must find its way at least this often; a maze like Dust2 costs it a little
+CLOCK = "+"
 
 
 def solve(job):
     name, text = job
     began = time.time()
     try:
+        if levels.is_bonus(name):
+            text = text.replace("L", "*")       # its life must be there for the taking
         cells, gems = levels.compile_map(text)
         need = gems - levels.SPARE.get(name, 0) - sum(text.count(c) for c in "GR")
-        r = solver.Level(cells, need).solve()
+        lv = solver.Level(cells, need, "U" in text)
+        r = lv.solve()
+        idle = ["%s at (%d,%d) is lost %d%% of the time" % (what, at[0], at[1], 100 - 100 * share)
+                for at, what, share in foecheck.report(cells, lv.everywhere(), lv.exit) if share < FOE_SHARE]
+        if idle:
+            return name, None, "", "foes: " + "; ".join(idle)
         script = r.script() if r.solved else ""
     except AssertionError as e:
         return name, None, "", "map: %s" % e
@@ -51,7 +64,7 @@ def solve(job):
 
 def play(job):
     index, world, name, text, script, out = job
-    foes = any(c in FOES for c in text)
+    foes = any(c in FOES.replace("U", "") for c in text)      # a guard stands still: its solution bombs it
     policy = "plan" if foes or not script else "moves:" + script
     r = backtest.play((os.path.join(backtest.REPO, "build", "OpenRoo"), os.path.join(out, name), index,
                        "%s\\%s" % (world, name), 12345, policy, {}, 60, False, False, None))
@@ -66,6 +79,7 @@ def main():
     args = ap.parse_args()
     every = [(w, n, t) for w, ls in levels.LEVELS.items() for n, _, _, t in ls]
     wanted = [(i, w, n, t) for i, (w, n, t) in enumerate(every) if not args.levels or n in args.levels]
+    limits = {n: limit for ls in levels.LEVELS.values() for n, _, limit, t in ls if CLOCK in t}
     bad = 0
     with concurrent.futures.ProcessPoolExecutor(args.jobs) as pool:
         solved = {}
@@ -77,10 +91,11 @@ def main():
             out = tempfile.mkdtemp(prefix="puzzles-")
             jobs = [(i, w, n, t, solved[n], out) for i, w, n, t in wanted]
             for name, how, r in pool.map(play, jobs):
-                fine = r.get("outcome") == "complete"
+                seconds = r.get("game_ms", r.get("elapsed_ms", 0)) / 1000
+                fine = r.get("outcome") == "complete" and seconds > limits.get(name, 0)
                 bad += not fine
                 print("%-12s played by the %s: %s, %.0f s%s" % (
-                    name, how, r.get("outcome"), r.get("game_ms", r.get("elapsed_ms", 0)) / 1000, "" if fine else "  " + str(r)[:400]), flush=True)
+                    name, how, r.get("outcome"), seconds, " of %d and the clocks'" % limits[name] if name in limits and fine else "" if fine else "  " + str(r)[:400]), flush=True)
             shutil.rmtree(out) if not bad else print("logs in", out)
     return bad != 0
 

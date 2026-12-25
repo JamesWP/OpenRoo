@@ -122,6 +122,16 @@ void bind(Frame &f, const SceneSubObject &sub)
     f.dev->SetBlend(blendFromTheme(sub.dwBlendSrc, sub.dwBlendDst));
 }
 
+/* The same for a record's pass over solid things: light added to the picture
+ * hides nothing, so it writes no depth. */
+void bind(Frame &f, const ThemeLevelObject *rec, const SceneSubObject &sub)
+{
+    bind(f, sub);
+    DepthState depth = f.dev->depth();
+    depth.write = rec->noZWrite() == 0 && !f.dev->blend().adds();
+    f.dev->SetDepth(depth);
+}
+
 /* Whether a sub-object draws at all: environment mapping needs the option. */
 bool sub_enabled(const Frame &f, const SceneSubObject &sub)
 {
@@ -384,7 +394,7 @@ void objects(Frame &f, ThemeObjectType look, const Instance *inst, unsigned n,
             for (unsigned k = 0; k < n; k++) {
                 if (!visible(sub.dwVisibilityGate, inst[k].conditions))
                     continue;
-                bind(f, sub);
+                bind(f, rec, sub);
                 if (kind == THEME_KIND_MODEL)
                     draw_model(f, rec, sub, inst[k]);
                 else if (kind == THEME_KIND_BILLBOARD)
@@ -414,7 +424,7 @@ void fieldBuffer(Frame &f, ThemeObjectType look, const VertexBuffer *vb, unsigne
             continue;
         begin_record(f, rec);
         for (uint32_t s = 0; s < rec->subObjectCount(); s++) {
-            bind(f, rec->subObjects()[s]);
+            bind(f, rec, rec->subObjects()[s]);
             f.dev->SetWorld(identity());
             f.dev->DrawBuffer(Prim::TriangleList, vb, 0, vertices);
         }

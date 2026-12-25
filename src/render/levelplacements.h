@@ -27,7 +27,7 @@ public:
 
     /* Releases, then collects the cells and builds the floor and the walls
      * (sideHeight deep, from the theme).  Called on level entry. */
-    void build(const LevelMap *map, float sideHeight);
+    void build(const LevelMap *map, float sideHeight, int floorVariations = 1);
 
     /* Draws the level's fixed picture for one pass of the frame; a blasted
      * block's debris by its age on the World's clock. */
@@ -56,6 +56,8 @@ private:
     void group(draw::Frame &f, Group g, ThemeObjectType look, const LevelMap *map,
                bool particles);
     void bombables(draw::Frame &f, const LevelMap *map, double clock);
+    /* One cell of the floor, in one of its variations squared looks. */
+    void addFloor(unsigned u, unsigned v, float y, int variations);
     /* The items lying about, one instance each (looks[i] is items_[i]'s). */
     void collectItems(const LevelMap *map);
 
