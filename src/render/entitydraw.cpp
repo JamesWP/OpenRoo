@@ -270,7 +270,8 @@ static bool bridge_deck(const BridgeObject &br, draw::FieldVertex v[4], double t
 
 /* A bridge of models, one to a cell, facing the way it extends.  Each plays
  * its walk clip once as the deck's end passes over its cell, so it opens out
- * as the bridge extends and folds up as it retracts. */
+ * as the bridge extends and folds up as it retracts.  A bridge that runs
+ * backwards rests on the far side of its first cell, one past it. */
 static void draw_model_bridge(draw::Frame &f, const BridgeObject &br)
 {
     const float du = br.posU() - br.restU(), dv = br.posV() - br.restV();
@@ -278,9 +279,10 @@ static void draw_model_bridge(draw::Frame &f, const BridgeObject &br)
     const float step = br.step() > 0 ? 1.0f : -1.0f;
     const bool alongU = (signed char)br.axis() == 1;
     for (int i = 0; (float)i < len; i++) {
+        const float at = step > 0 ? (float)i : -(float)(i + 1);
         draw::Instance in;
-        in.pos = { br.restU() + (alongU ? step * i : 0.0f), br.restY(),
-                   -(br.restV() + (alongU ? 0.0f : step * i)) };
+        in.pos = { br.restU() + (alongU ? at : 0.0f), br.restY(),
+                   -(br.restV() + (alongU ? 0.0f : at)) };
         in.rot.y = facing_yaw(alongU ? (step > 0 ? 2 : 4) : (step > 0 ? 3 : 1));
         in.animCode = ANIM_WALK_FORWARD;
         in.animTime = std::min(1.0f, len - (float)i);
