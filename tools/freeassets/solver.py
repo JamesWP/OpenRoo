@@ -18,6 +18,7 @@ EMPTY, FLOOR, GLUE, START, EXIT, LIFT, PLAT_U, PLAT_V, FALLING, PAD, TELE, SLIDE
     0, 1, 2, 3, 4, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23
 CRYSTAL, GLIDER, BOMBS = 1, 5, 9
 DIRS = {1: (0, -1), 2: (1, 0), 3: (0, 1), 4: (-1, 0)}
+GLIDE_SPARE = 2                   # cells a glide must have in hand, for a turn on the way
 FUSE_MOVES = 7                    # steps and turns in a fuse, with a little to spare
 
 Config = collections.namedtuple("Config", "spent gone decks")    # blocks blown, slabs fallen, bridges out
@@ -29,7 +30,9 @@ def opposite(d):
 
 
 class Level:
-    def __init__(self, cells, gems):
+    def __init__(self, cells, gems, guarded=False):
+        """guarded: a foe stands on the exit, which takes a bomb to clear, just
+        as a block does."""
         self.cells, self.need = cells, gems
         self.rows, self.cols = len(cells), len(cells[0])
         self.start = self.exit = None
@@ -61,6 +64,10 @@ class Level:
                         self.tracks[c] = (tuple(run), h)
         self.items = {(u, v): c[3] for v, row in enumerate(cells) for u, c in enumerate(row) if c[3] in (CRYSTAL, GLIDER, BOMBS)}
         self._graphs = {}
+        if guarded:
+            u, v = self.exit
+            self.cells = [list(row) for row in cells]
+            self.cells[v][u] = (cells[v][u][0], BLOCK, 0, 0)
 
     def at(self, u, v):
         return self.cells[v][u] if 0 <= v < self.rows and 0 <= u < self.cols else (0, EMPTY, 0, 0)
@@ -277,7 +284,7 @@ class Level:
             for n in range(1, 24):
                 for at in ring:
                     bh, bk, _ = self.cell(at, cfg)
-                    if bk in (FLOOR, EXIT) and 1.05 * (n + 1) <= (h - 3 - bh) / 0.87:
+                    if bk in (FLOOR, EXIT) and 1.05 * (n + 1 + GLIDE_SPARE) <= (h - 3 - bh) / 0.87:
                         out.setdefault(at, (d, at, seen[at]))
                 wider = []
                 for at in ring:
@@ -340,6 +347,20 @@ class Level:
             if gliders and self.cell(c, cfg)[1] == FLOOR:
                 for d, to, path in self.glides(c, cfg):
                     add(cfg, to, list(path[-1:]), bombs, gliders - 1, (c, Move("glide", d, to, path)))
+        return out
+
+    def everywhere(self, most=250):
+        """Every cell the player can come to, whatever is thrown, blown up or
+        crossed; from the first `most` states there are."""
+        none = frozenset()
+        first = self.settle(Config(none, none, none), self.start, none, 0, 0)
+        seen, order, out = {first}, [first], set()
+        for s in order:
+            out |= {c for c, p in self.graph(s[0])[2].items() if p == s[1]}
+            for t in self.choices(s):
+                if t not in seen and len(seen) < most:
+                    seen.add(t)
+                    order.append(t)
         return out
 
     def won(self, state):

@@ -17,7 +17,8 @@ bot instead.  The columns:
     traps  of the positions there are, the share the exit is out of reach from
     luck   how often someone who takes any way on at random gets through
 
-A race (a map with clocks) must also take longer than its limit, or the clocks
+A foe has to be able to do what its type does (freeassets/foecheck.py), and a
+bonus level's life has to be within reach.  A race (a map with clocks) must also take longer than its limit, or the clocks
 would be no use.
 """
 import argparse
@@ -31,9 +32,10 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "bot"))
 import backtest  # noqa: E402
-from freeassets import levels, solver  # noqa: E402
+from freeassets import foecheck, levels, solver  # noqa: E402
 
 FOES = "CTGARHUWKMNO"
+FOE_SHARE = 0.9         # a foe must find its way at least this often
 CLOCK = "+"
 
 
@@ -41,9 +43,16 @@ def solve(job):
     name, text = job
     began = time.time()
     try:
+        if levels.is_bonus(name):
+            text = text.replace("L", "*")       # its life must be there for the taking
         cells, gems = levels.compile_map(text)
         need = gems - levels.SPARE.get(name, 0) - sum(text.count(c) for c in "GR")
-        r = solver.Level(cells, need).solve()
+        lv = solver.Level(cells, need, "U" in text)
+        r = lv.solve()
+        idle = ["%s at (%d,%d) is lost %d%% of the time" % (what, at[0], at[1], 100 - 100 * share)
+                for at, what, share in foecheck.report(cells, lv.everywhere(), lv.exit) if share < FOE_SHARE]
+        if idle:
+            return name, None, "", "foes: " + "; ".join(idle)
         script = r.script() if r.solved else ""
     except AssertionError as e:
         return name, None, "", "map: %s" % e
@@ -55,7 +64,7 @@ def solve(job):
 
 def play(job):
     index, world, name, text, script, out = job
-    foes = any(c in FOES for c in text)
+    foes = any(c in FOES.replace("U", "") for c in text)      # a guard stands still: its solution bombs it
     policy = "plan" if foes or not script else "moves:" + script
     r = backtest.play((os.path.join(backtest.REPO, "build", "OpenRoo"), os.path.join(out, name), index,
                        "%s\\%s" % (world, name), 12345, policy, {}, 60, False, False, None))
