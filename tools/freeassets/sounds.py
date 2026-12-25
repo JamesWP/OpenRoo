@@ -3,7 +3,7 @@ away), blown and scraped things (noise through resonances), and a little room.
 Each world has its own footsteps, foes and ambience.
 
 Every sound is brought to the loudness of its role (LOUD), measured as the ear
-would, so that a footstep never drowns a warning and no two worlds differ.
+would, so that a footstep is heard, just under the rest, and no two worlds differ.
 """
 import math
 import random
@@ -14,7 +14,7 @@ RATE = F.RATE
 TAU = 2 * math.pi
 
 # How loud each role is, dB: the loudest twentieth of a second, bass discounted.
-LOUD = {"blast": -11.0, "event": -16.0, "pickup": -17.0, "ui": -21.0, "foe": -23.0, "step": -25.0, "loop": -26.0, "voice": -20.0, "ambient": -33.0}
+LOUD = {"blast": -11.0, "event": -16.0, "pickup": -17.0, "ui": -21.0, "foe": -21.0, "step": -17.5, "loop": -23.0, "voice": -20.0, "ambient": -33.0}
 
 
 # ─── Making ──────────────────────────────────────────────────────────────────
