@@ -100,7 +100,7 @@ python3 tools/gen_assets.py                       # fills game/ with generated c
 
 `tools/gen_assets.py` makes every file the game needs from nothing, in under
 a minute: a small game of its own, with three worlds (Meadow, Cavern and
-Orbit) of nine levels each, which between them use nearly everything the
+Orbit) of nine levels each and five bonus levels, which between them use nearly everything the
 original's levels do.  Nothing in it is copied or derived from the original's
 data; it is all Python, with no libraries, under `tools/freeassets/`:
 
@@ -110,6 +110,8 @@ data; it is all Python, with no libraries, under `tools/freeassets/`:
 - `solver.py`: finds a way through each map.  `python3 tools/check_puzzles.py`
   runs it over them, plays each solution in the game, and says how much there
   is to work out and how easy it is to get stuck; run it after changing a map.
+- `foecheck.py`: whether each foe can find its way where it stands;
+  `check_puzzles.py` turns down a map where one cannot.
 - `sculpted/`: the roo, the foes, the bridges, the trees and the like: a skin,
   a skeleton and a painted texture for each.  They are made by hand, as
   sculptures in code, in `tools/sculpt/`, and checked in; `python3
