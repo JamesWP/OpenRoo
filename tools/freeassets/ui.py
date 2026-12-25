@@ -54,7 +54,7 @@ def _atlas(w):
 
 def _stuff(w):
     """(the picture a world's frames are cut from, how much it is brightened)."""
-    kind, bright = {"Meadow": (BARK, 1.25), "Cavern": (ROCK, 1.15), "Orbit": (METAL, 1.0)}[w.name]
+    kind, bright = {"Meadow": (BARK, 1.25), "Cavern": (ROCK, 1.15), "Orbit": (METAL, 1.0)}[w.kind]
     return materials.parts(w)[kind], bright
 
 
@@ -91,13 +91,13 @@ def panel(c, w, shape, box=None, band=8.0, solid=0.80):
 
 def stud(c, w, x, y, r=2.6):
     """A bolt, a nail or a rune's pinprick of light."""
-    head = w.glow if w == CAVERN else 0xd8d8e0 if w == ORBIT else 0xe0b060
+    head = w.glow if w.kind == "Cavern" else 0xd8d8e0 if w.kind == "Orbit" else 0xe0b060
     box = (x - r - 4, y - r - 4, x + r + 4, y + r + 4)
     c.fill(circle(x + 0.5, y + 0.9, r + 0.6), 0x000000, 0.5, box=box)
     c.fill(circle(x, y, r), head, box=box)
     c.fill(circle(x + 0.5, y + 0.6, r * 0.7), 0x000000, 0.25, box=box)
     c.fill(circle(x - r * 0.3, y - r * 0.35, r * 0.35), 0xffffff, 0.9, box=box)
-    if w == CAVERN:
+    if w.kind == "Cavern":
         c.fill(circle(x, y, r), w.glow, 0.5, box=box, soft=4)
 
 
@@ -128,7 +128,7 @@ def face(w, size):
     # Only what is above the shoulders.
     head = [i for i in range(0, len(mesh), 3) if min(mesh[i + k][0][2] for k in range(3)) > 0.60]
     return icon(w, [([mesh[i + k] for i in head for k in range(3)], roo.body().texture()),
-                    (creatures.HATS[w.name]()(), _atlas(w))], size, yaw=28, pitch=6)
+                    (creatures.HATS[w.kind]()(), _atlas(w))], size, yaw=28, pitch=6)
 
 
 def hud(w):
@@ -136,7 +136,7 @@ def hud(w):
     # Left, texture rows 0..126.  It stops at x 190, clear of the timer.
     left = (0, 0, 200, 112)
     panel(c, w, rect(-40, -40, 188, 96, 30), box=left)
-    for x, y in ((22, 92), (176, 12), (164, 82) if w == ORBIT else (100, 92)):
+    for x, y in ((22, 92), (176, 12), (164, 82) if w.kind == "Orbit" else (100, 92)):
         stud(c, w, x, y)
     c.text(w.name.upper(), 90, 13, 1.3, w.rim, outline=0x000000)
     well(c, 5, 27, 96, 53)               # crystals, "n/m" at (10, 32)

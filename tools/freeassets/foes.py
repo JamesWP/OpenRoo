@@ -249,7 +249,7 @@ BRIDGES = {"Meadow": ("fern", fern), "Cavern": ("slabs", slabs), "Orbit": ("deck
 
 
 def bridge(w, frames=16):
-    name, pose = BRIDGES[w.name]
+    name, pose = BRIDGES[w.kind]
     r = rig.load(name)
     return [r.mesh(pose(i / frames)) for i in range(frames + 1)]
 

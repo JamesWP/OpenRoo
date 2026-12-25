@@ -21,7 +21,7 @@ def _ground(w, look=0):
     """(height, colour) of a world's floor, made once.  Look 0 is the plain
     one: half the floor has it, and the special tiles' rims are cut from it."""
     if (w.name, look) not in _GROUNDS:
-        _GROUNDS[w.name, look] = {"Meadow": _turf, "Cavern": _flagstone, "Orbit": _deck}[w.name](w, look)
+        _GROUNDS[w.name, look] = {"Meadow": _turf, "Cavern": _flagstone, "Orbit": _deck}[w.kind](w, look)
     return _GROUNDS[w.name, look]
 
 
@@ -102,6 +102,8 @@ def _flagstone(w, look):
         c = P.mix(joint, P.mix(a, b, n[y][x] * 2 - 0.5 + tint), edge[y][x] * joints[y][x] * (0.5 + 0.5 * cracks[y][x]))
         if look == 2:
             k = P.step(0.46, 0.62, moss[y][x] + 0.18 * (1 - cracks[y][x]))
+            if w.name == "Dust":
+                return P.mix(c, P.rgb(0xe8cc94), 0.7 * k)       # drifted sand, not moss
             height[y][x] += 0.3 * k
             c = P.mix(c, P.mix((38, 84, 74), (84, 146, 116), n[y][x] * 1.6 - 0.3), 0.85 * k)
         return P.mix(c, P.mix(P.rgb(w.glow), c, 0.55), cut[y][x])
@@ -148,7 +150,7 @@ def _deck(w, look):
 
 def plate(w, look=0):
     h, c = _ground(w, look)
-    return P.shade(h, c, 1.0 if w.name != "Cavern" else 2.0)
+    return P.shade(h, c, 1.0 if w.kind != "Cavern" else 2.0)
 
 
 def plates(w):
@@ -193,7 +195,7 @@ def side(w):
     n = P.fbm(SIZE, 6, 4, 41)
     drip = P.fbm(SIZE, 7, 3, 42)[0]
     a, b, top = P.rgb(w.earth), P.rgb(w.earth2), P.rgb(w.ground2)
-    if w.name == "Orbit":
+    if w.kind == "Orbit":
         def h(u, v):
             return P.step(0, 0.04, min(u, 1 - u)) + 0.4 * P.step(0.0, 0.03, abs(v - 0.30)) + 0.2 * (v > 0.55 and int(u * 12) % 2)
         height = P.field(SIZE, h)
@@ -214,10 +216,10 @@ def side(w):
         end = 0.42 + 0.55 * drip[x] + 0.12 * (n[y][x] - 0.5)
         alpha = 255 * P.step(0.0, 0.05, end - v)
         fringe = 0.08 + 0.26 * drip[(x * 3 + 17) % SIZE]
-        if w.name == "Meadow" and v < fringe:
+        if w.kind == "Meadow" and v < fringe:
             return P.mix(P.rgb(w.joint), top, 1.25 - v / fringe) + (alpha,)
         c = P.mix(b, a, height[y][x] * 1.3 - 0.5 * v)
-        if w.name == "Cavern" and stones[y][x][1] < 0.05 and stones[y][x][2] > 0.6:
+        if w.kind == "Cavern" and stones[y][x][1] < 0.05 and stones[y][x][2] > 0.6:
             c = P.mix(c, P.rgb(w.glow), 0.7)
         return c + (alpha,)
     return P.tga(P.shade(height, P.picture(SIZE, colour), 2.5))
@@ -256,7 +258,7 @@ def tiles(w):
     out["switch"] = _inset(w, _colouring(0x3a3e46, 0x70767e, n, 0xff4038),
                            P.field(SIZE, lambda u, v: P.step(0.31, 0.27, polar(u, v)[0]) + 0.6 * P.step(0.18, 0.21, polar(u, v)[0])),
                            1.2, glowing=lambda u, v: P.step(0.20, 0.17, polar(u, v)[0]))
-    if w.name == "Meadow":                          # a daisy, its heart the button
+    if w.kind == "Meadow":                          # a daisy, its heart the button
         petals = lambda u, v: polar(u, v)[0] - 0.25 - 0.055 * math.cos(polar(u, v)[1] * 12)
 
         def fill(x, y):
@@ -282,7 +284,7 @@ def chute(w):
     """What a slide is made of, u across it and v down it; it runs on from one
     height to the next."""
     n = P.fbm(SIZE, 4, 4, 71)
-    if w.name == "Meadow":            # half a log, its inside polished by use
+    if w.kind == "Meadow":            # half a log, its inside polished by use
         long = P.fbm(SIZE, 22, 3, 72, 2)
         worn = lambda u: math.exp(-((u - 0.5) / 0.16) ** 2)
 
@@ -292,7 +294,7 @@ def chute(w):
             c = P.mix(c, (236, 200, 142), 0.45 * worn(u))
             return P.mix(c, (88, 62, 42), 1.0 - P.step(0.05, 0.12, min(u, 1 - u) + 0.05 * (n[y][x] - 0.5)))
         return P.tga(P.shade(long, P.picture(SIZE, colour), 1.6))
-    if w.name == "Cavern":            # a stone gutter, water-worn, crystal in the cracks
+    if w.kind == "Cavern":            # a stone gutter, water-worn, crystal in the cracks
         veins = P.cells(SIZE, 3, 73)
         height = [[0.7 * n[y][x] + 0.3 * P.step(0.0, 0.05, veins[y][x][1]) for x in range(SIZE)] for y in range(SIZE)]
 
@@ -320,9 +322,22 @@ def chute(w):
 TAU = 2 * math.pi
 
 
+def sand():
+    """Wind-blown sand, rippled; tiles."""
+    n = 128
+
+    def px(x, y):
+        a, b = TAU * x / n, TAU * y / n
+        warp = 0.9 * math.sin(a + 0.8 * math.sin(b)) + 0.5 * math.sin(2 * b + math.sin(a))
+        k = 0.5 + 0.35 * math.sin(9 * b + 2.2 * warp) + 0.15 * math.sin(3 * a + b)
+        grain = 0.10 * (_LATTICE[(x * 71 + y * 977) & 4095] - 0.5)
+        return P.mix(P.rgb(0xc89c60), P.rgb(0xe8c88c), max(0.0, min(1.0, k + grain)))
+    return P.tga(P.picture(n, px))
+
+
 def reflection(w):
     """A sphere map: sky over ground, a horizon and one bright window."""
-    hi, lo = {"Meadow": (0xc8e8ff, 0x406030), "Cavern": (0x5040a0, 0x103040), "Orbit": (0x101830, 0x3070b0)}[w.name]
+    hi, lo = {"Meadow": (0xc8e8ff, 0x406030), "Cavern": (0x5040a0, 0x103040), "Orbit": (0x101830, 0x3070b0)}[w.kind]
 
     def px(x, y):
         u, v = (x + 0.5) / 64, (y + 0.5) / 64
@@ -452,7 +467,25 @@ def _orbit_sky(x, y, z):
     return P.mix(c, P.rgb(0x60b0ff), 0.8 * max(0.0, 1 - edge / 0.06) ** 2)
 
 
-SKIES = {"Meadow": _meadow_sky, "Cavern": _cavern_sky, "Orbit": _orbit_sky}
+def _dust_sky(x, y, z):
+    haze = P.rgb(0xf0dcb4)
+    if y >= 0:
+        c = P.mix(haze, P.rgb(0x5a9cd8), min(1.0, y * 1.6) ** 0.8)
+        q = 1 / (y + 0.2)
+        c = P.mix(c, (255, 250, 238), 0.5 * P.step(0.54, 0.80, _fbm3(x * q, 3.0, z * q * 2.4, 5)) * P.step(0.05, 0.25, y))
+        sun = x * 0.55 + y * 0.62 + z * 0.56
+        return P.mix(c, (255, 248, 214), P.step(0.965, 0.995, sun) + 0.4 * max(0.0, sun) ** 14)
+    # Below: dunes, their crests lit, and a few dry scrubs.
+    q = 1 / (0.12 - y)
+    gx, gz = x * q * 2.2, z * q * 2.2
+    dune = (gx * 1.3 + 1.6 * _fbm3(gx * 0.6, 7.0, gz * 0.6, 3) + 0.3 * gz) % 1
+    c = P.mix(P.rgb(0xb88c50), P.rgb(0xecca8c), P.step(0.0, 0.80, dune) * P.step(1.0, 0.86, dune))
+    c = P.mix(c, P.rgb(0xd8b070), 0.4 * _fbm3(gx * 6, 11.0, gz * 6, 2))
+    c = P.mix(c, P.rgb(0x7c7c40), 0.8 * P.step(0.66, 0.70, _fbm3(gx * 2.4, 31.0, gz * 2.4, 4)))
+    return P.mix(haze, c, P.step(0.0, 0.5, -y))
+
+
+SKIES = {"Meadow": _meadow_sky, "Cavern": _cavern_sky, "Orbit": _orbit_sky, "Dust": _dust_sky}
 
 # Each face's corners at uv (1,0), (1,1), (0,0), (0,1): src/gfx/sky.cpp.
 FACES = {

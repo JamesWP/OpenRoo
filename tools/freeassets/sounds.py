@@ -219,7 +219,7 @@ def _effects(w):
         "tick": ("foe", mix(ring(wood(1850, 0.03), 0.05), (0, ring(metal(2900, 0.05, 0.3), 0.05)))),
         "boom": ("blast", _boom(19)),
     }
-    if w.name == "Meadow":
+    if w.kind == "Meadow":
         s["step"] = ("step", mix(air(0.10, HIT, [(1400, 700, 0.8, 0.8), (3200, 2200, 0.8, 0.25)], 30), (0, ring([(105, 1, 0.06)], 0.09, bend=0.5), 0.9), (0.035, air(0.07, SWELL, [(2400, 1800, 0.7, 0.3)], 29))))
         s["bridge"] = ("loop", looped(mix(*((0.045 * i, air(0.10, SWELL, [(700 + 130 * (i * 7 % 5), 1300, 0.5, 0.8)], 60 + i)) for i in range(22)),       # leaves unrolling, and a creak
                                           *((0.24 * i, voice(((0, 170), (1, 215 + 12 * (i % 3))), 0.2, BUZZ, ((700, 250, 2.0),), rough=0.04), 0.10) for i in range(4))), 0.2))
@@ -233,7 +233,7 @@ def _effects(w):
                 at = 0.5 + bird * 1.2 + turn * 3.7 + rnd.uniform(-0.3, 0.3)
                 song += [(at + t, voice(((0, f * a), (0.4, f * a * b), (1, f * a * (0.9 + 0.1 * b))), d, (1.0, 0.08), shape=((0, 0), (0.25, 1), (1, 0))), (0.30, 0.2, 0.13)[bird]) for t, a, b, d in phrase]
         s["ambient"] = ("ambient", looped(room(mix(*song)[:int(RATE * 11.5)], 0.9, 0.3)[:int(RATE * 11.5)], 0.6))
-    elif w.name == "Cavern":
+    elif w.kind == "Cavern":
         s["step"] = ("step", room(mix(air(0.05, HIT, [(2300, 1200, 0.6, 0.9)], 32), (0, ring(wood(240, 0.05), 0.08, bend=0.3), 0.9)), 0.7, 0.35))
         s["bridge"] = ("loop", looped(mix(air(1.3, STEADY, [(240, 260, 0.5, 1.0), (760, 700, 0.5, 0.4)], 61), *((0.13 * i, ring(metal(620 + 90 * (i * 5 % 4), 0.10, 0.4), 0.16)) for i in range(9))), 0.2))      # stone and chain
         s["catcher"] = ("foe", room(mix(*((0.03 * i, ring(wood(2300 + 260 * (i % 3), 0.014), 0.025)) for i in range(7)), (0.02, air(0.22, SWELL, [(3600, 4800, 0.25, 0.35)], 34))), 0.7, 0.3))
@@ -258,8 +258,19 @@ def _effects(w):
     return s
 
 
+def _wind(seed):
+    """A dry wind that comes and goes."""
+    gusts = [air(12.0, STEADY, [(380, 460, 0.5, 0.6), (900, 800, 0.6, 0.15)], seed)]
+    for i, at in enumerate((0.4, 4.2, 7.6)):
+        gusts.append((at, air(3.8, SWELL, [(520, 760, 0.25, 0.9), (1500, 1900, 0.4, 0.2)], seed + 1 + i), 0.8))
+    return ("ambient", looped(room(mix(*gusts)[:int(RATE * 11.5)], 0.8, 0.2)[:int(RATE * 11.5)], 0.6))
+
+
 def world(w):
-    return {"waves/%s/%s.wav" % (w.name.lower(), k): F.wav(master(v, role)) for k, (role, v) in _effects(w).items()}
+    made = _effects(w)
+    if w.name == "Dust":
+        made["ambient"] = _wind(51)
+    return {"waves/%s/%s.wav" % (w.name.lower(), k): F.wav(master(v, role)) for k, (role, v) in made.items()}
 
 
 def common():

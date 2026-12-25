@@ -70,7 +70,7 @@ def write(w):
     def foe(name):
         return model(name, look(name), ani=name, extra=("Specular",))
     catcher, thrower = foe("catcher"), foe("thrower")
-    if w == ORBIT:
+    if w.kind == "Orbit":
         thrower += particles("thruster", extra=("Position 0 0.15 0",), follow="movable1")
 
     # The player: the body, what the world has it wear, its folded glider
@@ -79,9 +79,10 @@ def write(w):
     player = model("roo", look("roo\\roo", alive), look("ghost", *ADD, dead), ani="roo") \
         + model("hat", look("atlas", alive), ani="hat") \
         + model("pack", look("atlas", "Condition Paraglide"), ani="pack")
-    if w == ORBIT:
+    if w.kind == "Orbit":
         player += model("glass", look("reflection", *ADD, "Environment", alive), ani="glass", extra=("NoZWrite", "NoShadow"))
 
+    box = "crate" if w.name == "Dust" else "atlas"
     plate = field(look("plate"))     # what stands on a tile brings the plain floor with it
     objects = {
         "John": player,
@@ -130,8 +131,8 @@ def write(w):
         + particles("fuse", extra=("Position 0.07 0.55 0",)),
         "Explosion": model("bomb", extra=explode) + particles("explosion") + particles("embers"),
         "SpeedFX": particles("speed", follow="movable2"),
-        "Obstacle": plate + model("obstacle", look("atlas", "Condition InActive")),
-        "ObstacleFX": plate + model("obstacle", extra=("Explode 3 0.4 260 0 0.4 0",)),
+        "Obstacle": plate + model("obstacle", look(box, "Condition InActive")),
+        "ObstacleFX": plate + model("obstacle", look(box), extra=("Explode 3 0.4 260 0 0.4 0",)),
     }
 
     lines = ["// %s (tools/gen_assets.py made this; tools/freeassets/theme.py)" % w.name, "", "Environment", "{"]
