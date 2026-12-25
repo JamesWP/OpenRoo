@@ -145,17 +145,47 @@ def _groups(text):
         yield group[0], ((min(us) + max(us)) / 2, (min(vs) + max(vs)) / 2)
 
 
-def _pile(town, u, v, h, lo):
-    """Wall from the sand up to height h."""
-    while h > lo - 0.3:
-        h -= 1
-        town["wall"].append((u, v, h))
+def _runs(cells):
+    """{(u, v): like} as straight runs of cells alike: [(cells, like)], the
+    longest first."""
+    left, out = dict(cells), []
+    while left:
+        best = []
+        for (u, v), like in left.items():
+            for du, dv in ((1, 0), (0, 1)):
+                run = [(u, v)]
+                while left.get((run[-1][0] + du, run[-1][1] + dv)) == like:
+                    run.append((run[-1][0] + du, run[-1][1] + dv))
+                if len(run) > len(best):
+                    best = run
+        out.append((best, left[best[0]]))
+        for c in best:
+            del left[c]
+    return out
+
+
+def _town(leo, name, walls, lo):
+    """The walls, {(u, v): (thing, height)}, from the sand up: {path: model}.
+    A model to each straight run: the camera takes a model's box for what is in
+    its way (Scene::segmentHitsModel), so one model of the whole town would
+    always be, and the game takes only 255 objects a level."""
+    shapes, out = {k: rig.load(k).mesh({}) for k in ("wall", "window")}, {}
+    for run, (thing, h) in _runs(walls):
+        courses = max(0, math.ceil(h - lo + 0.3))
+        cu, cv = (run[0][0] + run[-1][0]) / 2, (run[0][1] + run[-1][1]) / 2
+        along = "u" if run[0][1] == run[-1][1] else "v"
+        model = "%s_%s_%s%d_%d" % (name.lower(), thing, along, len(run), courses)
+        path = "models/%s/%s.mdl" % (leo.dir, model)
+        if path not in out:
+            out[path] = F.mdl([[p for u, v in run for k in range(courses + 1)
+                                for p in move(shapes[thing], u - cu, v - cv, -k)]])
+        leo.model(model, (cu, cv, h), texture=thing)
+    return out
 
 
 def build(w, name, cells, text):
     """{path: data}: the .leo for a compiled map and the text it came from, and
-    the models made for it alone.  The game takes 255 objects a level, so a
-    town's walls and floors are one model each."""
+    the models made for it alone (_town)."""
     rnd = random.Random(zlib.crc32(("%s/%s" % (w.name, name)).encode()))
     leo, out = Leo(w), {}
     rows, cols = len(cells), len(cells[0])
@@ -168,7 +198,7 @@ def build(w, name, cells, text):
         for model, texture, moves in THINGS.get(thing, [(thing, thing, False)]):
             leo.model(model, p, yaw, ani=moves, texture=texture)
 
-    town = {"wall": [], "window": [], "slab0": []}
+    walls = {}
     marks = list(_groups(text))
     assert len(marks) == len(landmarks), "%s: %d places for %d landmarks" % (name, len(marks), len(landmarks))
     for ((u, v), at), (thing, turns) in zip(marks, landmarks):
@@ -176,7 +206,8 @@ def build(w, name, cells, text):
     for thing, u, v, turns in STANDING.get(name.split("/")[-1], ()):
         h = ground[min(ground, key=lambda c: (c[0] - u) ** 2 + (c[1] - v) ** 2)]
         if thing == "palm":             # on a planter, level with the street beside it
-            _pile(town, u, v, h, lo)
+            for k in range(1, max(1, math.ceil(h - lo + 0.3)) + 1):
+                leo.model("wall", (u, v, h - k), texture="wall")
         stand(thing, (u, v, lo - 0.3 if thing == "tower" else h), turns * math.pi / 2)
     if w.name == "Dust":
         leo.model("sand", (cu, cv, lo - 0.3), texture="sand")
@@ -186,20 +217,15 @@ def build(w, name, cells, text):
         if cells[v][u][1] != 0x16:
             continue
         # The game leaves the floor out under an impassable cell.
-        if w.name == "Dust":
-            town["slab0"].append((u, v, h))
-        else:
-            leo.model("slab%d" % (rnd.randrange(4) if rnd.random() < 0.5 else 0), (u, v, h), rnd.randrange(4) * math.pi / 2, texture="plates")
+        streets = sum(cells[b][a][1] not in (0, 0x16) for a, b in ((u + 1, v), (u - 1, v), (u, v + 1), (u, v - 1)))
+        if w.name == "Dust" and glyphs[v][u] != "@" and streets < 3:
+            # A town's walls are round its streets; what stands in them is not.
+            walls[u, v] = ("window" if rnd.random() < 0.18 else "wall", h)
+            continue
+        leo.model("slab%d" % (rnd.randrange(4) if rnd.random() < 0.5 else 0), (u, v, h), rnd.randrange(4) * math.pi / 2, texture="plates")
         if glyphs[v][u] == "@":
             continue
         thing = rnd.choice(things)
-        if w.name == "Dust":            # a town's walls are round its streets, what stands in them is not
-            streets = sum(cells[b][a][1] not in (0, 0x16) for a, b in ((u + 1, v), (u - 1, v), (u, v + 1), (u, v - 1)))
-            if streets < 3:
-                thing = "window" if rnd.random() < 0.22 else "wall"
-                town[thing].append((u, v, h))
-                _pile(town, u, v, h, lo)
-                continue
         # What grows stands any way round; what was built, square.
         stand(thing, (u, v, h), rnd.uniform(0, 6.28) if thing not in ("crate", "console", "column", "pillar", "cart", "buggy", "wall", "window") else rnd.randrange(4) * math.pi / 2)
         if lamps < 6 and thing in ("pillar", "crate"):
@@ -266,11 +292,7 @@ def build(w, name, cells, text):
     if w.name == "Dust":
         leo.particle("motes", (cu, cv, lo + 0.5))
         leo.sound("ambient", (cu, cv, hi + 1.0))
-        shapes = {"wall": rig.load("wall").mesh({}), "window": rig.load("window").mesh({}), "slab0": props.slab(0, surfaces.VARIATIONS)}
-        for thing, places in town.items():
-            model = "%s_%s" % (name.split("/")[-1].lower(), thing)
-            out["models/%s/%s.mdl" % (leo.dir, model)] = F.mdl([[p for at in places for p in move(shapes[thing], at[0] - cu, at[1] - cv, at[2])]])
-            leo.model(model, (cu, cv, 0), texture="plates" if thing == "slab0" else thing)
+        out.update(_town(leo, name.split("/")[-1], walls, lo))
     elif w.kind == "Meadow":
         for i in range(5):
             leo.model("flyer", (0, 0, 0), ani=True, loop=(rnd.randrange(15000, 26000), _loop(rnd, cu, cv, hi + 1.0, ru, rv, 1.2)))
