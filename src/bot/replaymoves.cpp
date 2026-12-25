@@ -54,7 +54,7 @@ bool ReplayMoves::ready(const BotView &view, const Item &m) const
     if (here.kind != TILE_FALLING)
         for (const FallingView &f : view.fallings)
             if (f.u == u && f.v == v && (f.armed || f.fallen))
-                return false;
+                return m.kind == 'g' && f.fallen;  // a glide can go down the hole
     if (const LiftView *l = lift(u, v))
         return l->state == 0 && to.height == p.h && view.now - l->phaseStart < 1000.0;
     if (const LiftView *l = lift(p.u, p.v))
