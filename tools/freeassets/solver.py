@@ -60,6 +60,7 @@ class Level:
                     while self.at(a, b)[1] == EMPTY and self.at(a, b)[0] == 0 and 0 < a < self.cols - 1 and 0 < b < self.rows - 1:
                         run.append((a, b))
                         a, b = a + du, b + dv
+                    assert not any(c in self.tracks for c in run), "two shuttles cross"
                     for c in run:
                         self.tracks[c] = (tuple(run), h)
         self.items = {(u, v): c[3] for v, row in enumerate(cells) for u, c in enumerate(row) if c[3] in (CRYSTAL, GLIDER, BOMBS)}
@@ -129,6 +130,8 @@ class Level:
             if kind == SLIDE and bk != EMPTY and bh > h:
                 return "dead"             # the foot is under the floor
             refused = bk in (WALL, BLOCK) or (bk != EMPTY and bh == h + 1 and not self._climbs(kind, param, bk, d))
+            if first and kind in (5, 6, 7, 8) and (kind - 4) not in (d, opposite(d)):
+                return None               # off a stair's side: allowed, but nothing shows it, so never planned
             if refused:
                 if first:
                     return None
@@ -137,7 +140,7 @@ class Level:
                 return "dead"
             if bk in (5, 6, 7, 8):
                 if (bk - 4) not in (d, opposite(d)):
-                    return "dead" if bh > h - 1 or first is False else None      # across a stair: never planned
+                    return "dead" if bh > h - 1 or first is False else None      # onto a stair's side: the same
                 if bh > h:
                     return "dead"
                 drop = h - 1 - bh if bh < h else 0
@@ -335,7 +338,7 @@ class Level:
         for c in members:
             for d, to, passed in free[c]:
                 if part.get(to) != part.get(c, c):
-                    add(cfg, to, passed, bombs, gliders, (c, Move("step", d, to, tuple(passed))))
+                    add(cfg, to, passed, bombs, gliders, (c, Move("step" if d else "ride", d, to, tuple(passed))))
             for d, to, passed, cfg2 in change[c]:
                 # A bridge must not go from under it, nor a deck be where a slab was.
                 add(cfg2, to, passed, bombs, gliders, (c, Move("step", d, to, tuple(passed))))
@@ -481,7 +484,7 @@ class Result:
                     f = self._facing(out, move.dir)
                 out.append(Move("wait", 0, at, ()))
             else:
-                turned = f if move.dir == opposite(f) else move.dir
+                turned = f if move.dir in (0, opposite(f)) else move.dir
                 for x in move.cells:
                     if lv.cell(x, cfg)[1] == SLIDE:
                         turned = lv.cell(x, cfg)[2]

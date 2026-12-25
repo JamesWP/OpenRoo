@@ -18,10 +18,15 @@ import math
 import random
 import zlib
 
+from . import formats as F
+from . import props, rig, surfaces
+from .mesh import move
+
 
 # What can stand on an impassable cell: {name: [(model, texture, moves)]}, all
 # in the one place.  Names not here are a model with a texture of its own.
 THINGS = {
+    "box": [("crate", "crate", False)],
     "crate": [("block0", "atlas", False)], "stump": [("block2", "atlas", False)],
     "oak": [("oak", "oak", True)], "fir": [("fir", "fir", True)], "windmill": [("windmill", "windmill", True)],
     "apple": [("oak", "oak", True), ("apples", "atlas", False)],
@@ -32,6 +37,13 @@ THINGS = {
 
 # Each level's scene: what its '#' cells have, dealt out at random, and what
 # stands on each group of '@' cells, in reading order: (thing, quarter turns).
+# What stands about a level but not on a cell of its own: (thing, u, v, quarter turns).
+STANDING = {
+    "Dust2": [("doors", 15, 9, 0), ("doors", 27, 17.5, 1), ("signa", 24.6, 7.45, 0), ("signb", 9.4, 8.45, 0),
+              ("tower", -4, 12, 1), ("tower", 38, 27, 3), ("tower", 18, -4, 0), ("tower", -3, 28, 0), ("tower", 37, 0, 2),
+              ("palm", 1, 17, 0), ("palm", 27, 27, 1), ("palm", 11, 11, 2), ("palm", 33.5, 11, 3), ("palm", 22.5, 1, 1), ("palm", 8.5, 21, 0), ("palm", 10.5, 23, 2)],
+}
+
 SCENES = {
     "First": (("bush", "stump"), ()),
     "Climb": (("fir", "bush", "oak"), ()),
@@ -53,6 +65,7 @@ SCENES = {
     "Hidden": (("boulder", "spikes", "boulder", "barrel"), (("cart", 1),)),
     "Guard": (("column", "pillar"), (("idol", 1),)),
     "BonusRush": (("mushrooms", "shards"), ()),
+    "Dust2": (("barrel", "box", "box"), (("car", 0), ("car", 2))),
     "Ferry": (("crate", "asteroid", "tank"), (("buggy", 1),)),
     "Air": (("tank", "crate"), (("rocket", 0),)),
     "Barrage": (("crate", "tank"), ()),
@@ -63,7 +76,7 @@ SCENES = {
     "Runner": (("asteroid", "crate", "tank"), ()),
     "Everything": (("crate", "tank", "crane"), (("rocket", 0),)),
 }
-SCENE = {"Meadow": (("oak", "bush", "stump"), ()), "Cavern": (("spikes",), ()), "Orbit": (("crate", "tank"), ())}      # any other map
+SCENE = {"Meadow": (("oak", "bush", "stump"), ()), "Cavern": (("spikes",), ()), "Dust": (("wall",), ()), "Orbit": (("crate", "tank"), ())}      # any other map
 
 
 class Leo:
@@ -132,44 +145,71 @@ def _groups(text):
         yield group[0], ((min(us) + max(us)) / 2, (min(vs) + max(vs)) / 2)
 
 
+def _pile(town, u, v, h, lo):
+    """Wall from the sand up to height h."""
+    while h > lo - 0.3:
+        h -= 1
+        town["wall"].append((u, v, h))
+
+
 def build(w, name, cells, text):
-    """The .leo for a compiled map and the text it came from."""
+    """{path: data}: the .leo for a compiled map and the text it came from, and
+    the models made for it alone.  The game takes 255 objects a level, so a
+    town's walls and floors are one model each."""
     rnd = random.Random(zlib.crc32(("%s/%s" % (w.name, name)).encode()))
-    leo = Leo(w)
+    leo, out = Leo(w), {}
     rows, cols = len(cells), len(cells[0])
     ground = {(u, v): c[0] for v, row in enumerate(cells) for u, c in enumerate(row) if c[1]}
     lo, hi = min(ground.values()), max(ground.values())
     cu, cv = (cols - 1) / 2, (rows - 1) / 2
-    things, landmarks = SCENES.get(name.split("/")[-1], SCENE[w.name])
+    things, landmarks = SCENES.get(name.split("/")[-1], SCENE[w.kind])
 
     def stand(thing, p, yaw):
         for model, texture, moves in THINGS.get(thing, [(thing, thing, False)]):
             leo.model(model, p, yaw, ani=moves, texture=texture)
 
+    town = {"wall": [], "window": [], "slab0": []}
     marks = list(_groups(text))
     assert len(marks) == len(landmarks), "%s: %d places for %d landmarks" % (name, len(marks), len(landmarks))
     for ((u, v), at), (thing, turns) in zip(marks, landmarks):
         stand(thing, at + (ground[u, v],), turns * math.pi / 2)
+    for thing, u, v, turns in STANDING.get(name.split("/")[-1], ()):
+        h = ground[min(ground, key=lambda c: (c[0] - u) ** 2 + (c[1] - v) ** 2)]
+        if thing == "palm":             # on a planter, level with the street beside it
+            _pile(town, u, v, h, lo)
+        stand(thing, (u, v, lo - 0.3 if thing == "tower" else h), turns * math.pi / 2)
+    if w.name == "Dust":
+        leo.model("sand", (cu, cv, lo - 0.3), texture="sand")
     lamps = 0
     glyphs = text.strip("\n").split("\n")
     for (u, v), h in ground.items():
         if cells[v][u][1] != 0x16:
             continue
         # The game leaves the floor out under an impassable cell.
-        leo.model("slab%d" % (rnd.randrange(4) if rnd.random() < 0.5 else 0), (u, v, h), rnd.randrange(4) * math.pi / 2, texture="plates")
+        if w.name == "Dust":
+            town["slab0"].append((u, v, h))
+        else:
+            leo.model("slab%d" % (rnd.randrange(4) if rnd.random() < 0.5 else 0), (u, v, h), rnd.randrange(4) * math.pi / 2, texture="plates")
         if glyphs[v][u] == "@":
             continue
         thing = rnd.choice(things)
+        if w.name == "Dust":            # a town's walls are round its streets, what stands in them is not
+            streets = sum(cells[b][a][1] not in (0, 0x16) for a, b in ((u + 1, v), (u - 1, v), (u, v + 1), (u, v - 1)))
+            if streets < 3:
+                thing = "window" if rnd.random() < 0.22 else "wall"
+                town[thing].append((u, v, h))
+                _pile(town, u, v, h, lo)
+                continue
         # What grows stands any way round; what was built, square.
-        stand(thing, (u, v, h), rnd.uniform(0, 6.28) if thing not in ("crate", "console", "column", "pillar", "cart", "buggy") else rnd.randrange(4) * math.pi / 2)
+        stand(thing, (u, v, h), rnd.uniform(0, 6.28) if thing not in ("crate", "console", "column", "pillar", "cart", "buggy", "wall", "window") else rnd.randrange(4) * math.pi / 2)
         if lamps < 6 and thing in ("pillar", "crate"):
             lamps += 1
             top = h + 0.80
-            if w.name == "Cavern":
+            if w.kind == "Cavern":
                 leo.model("torch", (u, v, top))
                 leo.particle("fire", (u, v, top + 0.95))
-            if w.name != "Meadow":
-                leo.billboard("lamp", (u, v, top + (1.05 if w.name == "Cavern" else 0.2)), 0.9 if w.name == "Cavern" else 0.5)
+            if w.kind != "Meadow":
+                leo.billboard("lamp", (u, v, top + (1.05 if w.kind == "Cavern" else 0.2)), 0.9 if w.kind == "Cavern" else 0.5)
 
     # The floor's outer corners, trimmed.
     corners = [(u, v, du, dv) for (u, v) in ground for du in (1, -1) for dv in (1, -1)
@@ -179,14 +219,14 @@ def build(w, name, cells, text):
     for u, v, du, dv in corners[:14]:
         at = (u + 0.38 * du, v + 0.38 * dv, float(ground[u, v]))
         leo.model("trim", at, rnd.uniform(0, 6.28))
-        if w.name == "Orbit":
+        if w.kind == "Orbit":
             leo.billboard("lamp", (at[0], at[1], at[2] + 0.30), 0.22)
 
     # Islets, well clear of the floor and of each other, below its level so
     # they never hide it.
     placed = []
     for _ in range(400):
-        if len(placed) >= (18 if name.endswith("/Forest") else 9):
+        if w.name == "Dust" or len(placed) >= (18 if name.endswith("/Forest") else 9):
             break
         u, v = rnd.uniform(-7, cols + 6), rnd.uniform(-7, rows + 6)
         if any(math.hypot(u - a, v - b) < 3.3 for a, b in ground) or any(math.hypot(u - a, v - b) < 4.5 for a, b in placed):
@@ -195,14 +235,14 @@ def build(w, name, cells, text):
         yaw = rnd.uniform(0, 6.28)
         i = len(placed)
         placed.append((u, v))
-        if w.name == "Meadow":
+        if w.kind == "Meadow":
             leo.model("islet", (u, v, h), yaw, texture="islet")
             if i == 0:
                 leo.model("windmill", (u, v, h), yaw, ani=True, texture="windmill")
             else:
                 tree = rnd.choice(("oak", "oak", "fir") if not name.endswith("/Forest") else ("fir", "fir", "oak"))
                 leo.model(tree, (u, v, h + 0.02), yaw, ani=True, texture=tree)
-        elif w.name == "Cavern":
+        elif w.kind == "Cavern":
             if i % 3 == 2:
                 leo.model("crag", (u, v, h), yaw, texture="crag")
                 leo.model("mushrooms", (u, v, h), yaw, texture="mushrooms")
@@ -223,12 +263,20 @@ def build(w, name, cells, text):
             leo.model("asteroid", (u, v, h), yaw, texture="asteroid")
 
     ru, rv = cols / 2, rows / 2
-    if w.name == "Meadow":
+    if w.name == "Dust":
+        leo.particle("motes", (cu, cv, lo + 0.5))
+        leo.sound("ambient", (cu, cv, hi + 1.0))
+        shapes = {"wall": rig.load("wall").mesh({}), "window": rig.load("window").mesh({}), "slab0": props.slab(0, surfaces.VARIATIONS)}
+        for thing, places in town.items():
+            model = "%s_%s" % (name.split("/")[-1].lower(), thing)
+            out["models/%s/%s.mdl" % (leo.dir, model)] = F.mdl([[p for at in places for p in move(shapes[thing], at[0] - cu, at[1] - cv, at[2])]])
+            leo.model(model, (cu, cv, 0), texture="plates" if thing == "slab0" else thing)
+    elif w.kind == "Meadow":
         for i in range(5):
             leo.model("flyer", (0, 0, 0), ani=True, loop=(rnd.randrange(15000, 26000), _loop(rnd, cu, cv, hi + 1.0, ru, rv, 1.2)))
         leo.particle("motes", (cu, cv, lo - 0.5))
         leo.sound("ambient", (cu, cv, hi + 1.0))
-    elif w.name == "Cavern":
+    elif w.kind == "Cavern":
         for i in range(4):
             leo.model("flyer", (0, 0, 0), ani=True, loop=(rnd.randrange(9000, 16000), _loop(rnd, cu, cv, hi + 2.0, ru, rv, 1.5)))
         leo.particle("motes", (cu, cv, lo - 1.5))
@@ -239,4 +287,5 @@ def build(w, name, cells, text):
         leo.particle("comet", (0, 0, 0), loop=loop)
         leo.billboard("lamp", (0, 0, 0), 0.8, loop=loop)
         leo.sound("ambient", (cu, cv, lo - 1.0))
-    return leo.data()
+    out["Level3DExtraObjects/%s.leo" % name] = leo.data()
+    return out

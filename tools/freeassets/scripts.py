@@ -110,6 +110,9 @@ INTROS = {
                  ("So is everyone else, soon.", "O")],
     "BonusGlide": [("Bonus! A life for those\nwho look before they leap.", "L"),
                  ("Choose which edge.", "p")],
+    "Dust2": [("Rush B? Rush A?\nIt is all in the crates.", "X"),
+              ("You have the bomb.", "B"),
+              ("They are at the far end of mid.", "E")],
 }
 
 SPEED = 14.0     # characters a second a caption is read at

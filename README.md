@@ -100,7 +100,8 @@ python3 tools/gen_assets.py                       # fills game/ with generated c
 
 `tools/gen_assets.py` makes every file the game needs from nothing, in under
 a minute: a small game of its own, with three worlds (Meadow, Cavern and
-Orbit) of nine levels each and five bonus levels, which between them use nearly everything the
+Orbit) of nine levels each, five bonus levels and a desert town laid out after
+a well-known shooter's map, which between them use nearly everything the
 original's levels do.  Nothing in it is copied or derived from the original's
 data; it is all Python, with no libraries, under `tools/freeassets/`:
 

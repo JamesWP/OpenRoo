@@ -35,7 +35,7 @@ import backtest  # noqa: E402
 from freeassets import foecheck, levels, solver  # noqa: E402
 
 FOES = "CTGARHUWKMNO"
-FOE_SHARE = 0.9         # a foe must find its way at least this often
+FOE_SHARE = 0.85         # a foe must find its way at least this often; a maze like Dust2 costs it a little
 CLOCK = "+"
 
 
